@@ -122,9 +122,9 @@ Created on: user_id, category, status, assigned_staff_id, city, created_at for f
 
 Already configured in `.env.local`:
 ```
-VITE_GOOGLE_MAPS_API_KEY=REDACTED_GOOGLE_API_KEY
+VITE_GOOGLE_MAPS_API_KEY=your_google_maps_api_key_here
 VITE_SUPABASE_URL=https://rxiuhtqntibvglmtgefh.supabase.co
-VITE_SUPABASE_ANON_KEY=sb_publishable_GSb_jZqcAcQc7VjOPunusg_Ql3x1o3I
+VITE_SUPABASE_ANON_KEY=YOUR_PUBLISHABLE_KEY
 ```
 
 ## Tech Stack
