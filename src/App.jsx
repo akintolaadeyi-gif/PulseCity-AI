@@ -1,3 +1,6 @@
+import ResponseCoordination from './components/ResponseCoordination';
+import RiskReviewQueue from './components/RiskReviewQueue';
+import IncidentCorrelation from './components/IncidentCorrelation';
 import AIReportAssessment from './components/AIReportAssessment';
 import MapView from './MapView';
 import { useState, useEffect } from 'react';
@@ -32,7 +35,11 @@ const getPinColor = (id) => getCategory(id)?.color || '#777777';
 
 export default function App() {
   const [user, setUser] = useState(null);
-  const [userRole, setUserRole] = useState('citizen');
+  const [roleProfile, setRoleProfile] = useState(null);
+  const userRole =
+    user && roleProfile?.userId === user.id
+      ? roleProfile.role
+      : 'citizen';
   const [loading, setLoading] = useState(true);
   const [authMode, setAuthMode] = useState('login');
   const [email, setEmail] = useState('');
@@ -72,28 +79,68 @@ export default function App() {
   const [showNotifications, setShowNotifications] = useState(false);
   const unreadCount = notifications.filter((n) => !n.read).length;
 
-  // Check auth on mount
+  // Bind authentication and role to the current session.
   useEffect(() => {
-    const checkAuth = async () => {
-      const { data } = await supabase.auth.getSession();
-      if (data.session?.user) {
-        setUser(data.session.user);
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('role')
-          .eq('id', data.session.user.id)
-          .single();
-        setUserRole(profile?.role || 'citizen');
+    let active = true;
+    let generation = 0;
+
+    const { data } = supabase.auth.onAuthStateChange(
+      (_event, session) => {
+        if (!active) return;
+
+        const current = ++generation;
+        const nextUser = session?.user || null;
+
+        setUser(nextUser);
+
+        if (!nextUser) {
+          setRoleProfile(null);
+          setSelected(null);
+          setIsReporting(false);
+          setNotifications([]);
+          setStaffMembers([]);
+          setLoading(false);
+          return;
+        }
+
+        setLoading(true);
+
+        setTimeout(async () => {
+          try {
+            const { data: profile, error } = await supabase
+              .from('profiles')
+              .select('role')
+              .eq('id', nextUser.id)
+              .maybeSingle();
+
+            if (!active || current !== generation) return;
+
+            setRoleProfile({
+              userId: nextUser.id,
+              role: error
+                ? 'citizen'
+                : profile?.role || 'citizen',
+            });
+          } catch {
+            if (!active || current !== generation) return;
+
+            setRoleProfile({
+              userId: nextUser.id,
+              role: 'citizen',
+            });
+          } finally {
+            if (active && current === generation) {
+              setLoading(false);
+            }
+          }
+        }, 0);
       }
-      setLoading(false);
+    );
+
+    return () => {
+      active = false;
+      data.subscription.unsubscribe();
     };
-    checkAuth();
-
-    const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      setUser(session?.user || null);
-    });
-
-    return () => data?.subscription?.unsubscribe();
   }, []);
 
   // Fetch notifications and subscribe to real-time
@@ -403,6 +450,25 @@ export default function App() {
       issue_id: issueData.id,
       status: 'open',
     });
+
+    if (aiAssessment?.success) {
+      try {
+        const { data, error } = await supabase.functions.invoke(
+          'persist-assessment',
+          {
+            body: { issue_id: issueData.id },
+          }
+        );
+
+        if (error || !data?.success) {
+          throw new Error('Assessment could not be saved');
+        }
+      } catch {
+        window.alert(
+          'Your report was saved, but the AI assessment could not be stored. Staff can review the report manually.'
+        );
+      }
+    }
 
     setReportDescription('');
     setAiAssessment(null);
@@ -870,6 +936,17 @@ export default function App() {
                     </p>
                   )}
                 </div>
+              )}
+
+              {(userRole === 'admin' || userRole === 'staff') && (
+                <>
+                  <IncidentCorrelation
+                    key={selected.id}
+                    primary={selected}
+                  />
+                  <RiskReviewQueue />
+                  <ResponseCoordination />
+                </>
               )}
 
               <div className="status-section">
