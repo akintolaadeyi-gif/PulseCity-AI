@@ -1,3 +1,4 @@
+import AIReportAssessment from './components/AIReportAssessment';
 import MapView from './MapView';
 import { useState, useEffect } from 'react';
 import { supabase } from './supabaseClient';
@@ -44,6 +45,10 @@ export default function App() {
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [pendingLocation, setPendingLocation] = useState(null);
   const [newTitle, setNewTitle] = useState('');
+  const [reportDescription, setReportDescription] = useState('');
+  const [aiAssessment, setAiAssessment] = useState(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState('');
   const [photoFile, setPhotoFile] = useState(null);
   const [photoPreview, setPhotoPreview] = useState(null);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
@@ -146,7 +151,7 @@ export default function App() {
       if (filterStatus !== 'all') {
         query = query.eq('status', filterStatus);
       }
-      
+
       // Staff-only filters
       if (userRole === 'admin' || userRole === 'staff') {
         if (filterAssignedStaff !== 'all') {
@@ -301,6 +306,10 @@ export default function App() {
   };
 
   const handleStartReport = () => {
+    setReportDescription('');
+    setAiAssessment(null);
+    setAiError('');
+
     setSelected(null);
     setIsReporting(true);
     setSelectedCategory(null);
@@ -315,12 +324,48 @@ export default function App() {
   };
 
   const handleCancelReport = () => {
+    setReportDescription('');
+    setAiAssessment(null);
+    setAiError('');
+
     setIsReporting(false);
     setSelectedCategory(null);
     setPendingLocation(null);
     setNewTitle('');
     setPhotoFile(null);
     setPhotoPreview(null);
+  };
+
+  const handleAnalyzeReport = async () => {
+    const description = reportDescription.trim();
+
+    if (description.length < 5) {
+      setAiError('Please provide a description of the issue.');
+      return;
+    }
+
+    setAiLoading(true);
+    setAiError('');
+    setAiAssessment(null);
+
+    try {
+      const { data, error } = await supabase.functions.invoke(
+        'analyze-report',
+        { body: { description } }
+      );
+
+      if (error || !data?.success) {
+        throw new Error('AI analysis is temporarily unavailable.');
+      }
+
+      setAiAssessment(data);
+    } catch {
+      setAiError(
+        'AI analysis could not be completed. You can still submit your report manually.'
+      );
+    } finally {
+      setAiLoading(false);
+    }
   };
 
   const handleSubmitReport = async (e) => {
@@ -332,6 +377,7 @@ export default function App() {
       .from('issues')
       .insert({
         title: newTitle.trim(),
+        description: reportDescription.trim() || newTitle.trim(),
         category: selectedCategory,
         lat: pendingLocation.lat,
         lng: pendingLocation.lng,
@@ -357,6 +403,10 @@ export default function App() {
       issue_id: issueData.id,
       status: 'open',
     });
+
+    setReportDescription('');
+    setAiAssessment(null);
+    setAiError('');
 
     setSelected(issueData);
     setIsReporting(false);
@@ -529,6 +579,7 @@ export default function App() {
         </div>
 
         <div className="sidebar">
+
           <div className="sidebar-header">
             <div>
               <h1>PulseCity</h1>
@@ -709,6 +760,34 @@ export default function App() {
                     autoFocus
                   />
 
+                  <label style={{ display: 'block', marginTop: 12 }}>
+                    Describe what happened
+                  </label>
+
+                  <textarea
+                    value={reportDescription}
+                    onChange={(e) => {
+                      setReportDescription(e.target.value);
+                      setAiAssessment(null);
+                      setAiError('');
+                    }}
+                    placeholder="Describe the issue, when it started and who or what is affected."
+                    rows={5}
+                    maxLength={3000}
+                    disabled={aiLoading}
+                    style={{
+                      width: '100%',
+                      boxSizing: 'border-box',
+                      padding: 12,
+                      border: '1px solid #cbd5e1',
+                      borderRadius: 8,
+                      fontFamily: 'inherit',
+                      fontSize: 14,
+                      resize: 'vertical',
+                      margin: '8px 0 12px',
+                    }}
+                  />
+
                   <div className="photo-upload">
                     <label>
                       📷 Attach Photo (optional)
@@ -717,8 +796,41 @@ export default function App() {
                     {photoPreview && <img src={photoPreview} alt="preview" className="photo-preview" />}
                   </div>
 
+                  <button
+                    type="button"
+                    onClick={handleAnalyzeReport}
+                    disabled={aiLoading || reportDescription.trim().length < 5}
+                    style={{ width: '100%', marginTop: 12 }}
+                  >
+                    {aiLoading ? 'Analysing your report...' : 'Analyse with AI'}
+                  </button>
+
+                  {aiError && (
+                    <p role="alert" style={{
+                      fontSize: 13,
+                      color: '#b45309',
+                    }}>
+                      {aiError}
+                    </p>
+                  )}
+
+                  <AIReportAssessment
+                    result={aiAssessment}
+                    onApplyTitle={setNewTitle}
+                    onApplyCategory={(category) => {
+                      if (CATEGORIES.some((c) => c.id === category)) {
+                        setSelectedCategory(category);
+                      } else {
+                        setAiError(
+                          'The suggested category is not available in the current category list. Please retain your selected category for now.'
+                        );
+                      }
+                    }}
+                    onDismiss={() => setAiAssessment(null)}
+                  />
+
                   <div className="report-form-actions">
-                    <button type="submit" disabled={uploadingPhoto}>
+                    <button type="submit" disabled={uploadingPhoto || aiLoading}>
                       {uploadingPhoto ? 'Uploading...' : 'Submit'}
                     </button>
                     <button type="button" className="secondary" onClick={handleCancelReport}>
@@ -839,7 +951,7 @@ export default function App() {
               <div className="issues-list">
                 <h3>Issues</h3>
                 {(() => {
-                  const filteredIssues = viewMode === 'my-issues' 
+                  const filteredIssues = viewMode === 'my-issues'
                     ? issues.filter(i => i.user_id === user.id)
                     : issues;
                   return filteredIssues.length === 0 ? (
