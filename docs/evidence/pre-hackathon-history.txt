@@ -1,0 +1,4 @@
+c951cbd | 2026-11-03 20:23:06 +0100 | Use our own self-hosted map instead of Google Maps (#2)
+5b71904 | 2026-11-03 14:03:25 +0100 | Polish map and dashboard: labelled chart, pin legend, cleaner map (#1)
+2244a5c | 2026-11-02 16:31:01 +0100 | PulseCity: Supabase backend, docs and setup guides
+033818e | 2026-06-18 10:35:40 +0100 | Initial PulseCity MVP: maps, markers, basic sidebar UI

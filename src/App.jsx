@@ -1,7 +1,7 @@
 import MapView from './MapView';
 import { useState, useEffect } from 'react';
 import { supabase } from './supabaseClient';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import './App.css';
 
 const ABUJA_CENTER = { lat: 9.0765, lng: 7.3986 };
@@ -195,7 +195,9 @@ export default function App() {
           setIssues((prev) => [payload.new, ...prev]);
         } else if (payload.eventType === 'UPDATE') {
           setIssues((prev) => prev.map((i) => (i.id === payload.new.id ? payload.new : i)));
-          if (selected && selected.id === payload.new.id) setSelected(payload.new);
+          setSelected((current) =>
+            current?.id === payload.new.id ? payload.new : current
+          );
         } else if (payload.eventType === 'DELETE') {
           setIssues((prev) => prev.filter((i) => i.id !== payload.old.id));
         }
@@ -325,7 +327,6 @@ export default function App() {
     e.preventDefault();
     if (!newTitle.trim() || !pendingLocation || !selectedCategory) return;
 
-    let photoUrl = null;
 
     const { data: issueData, error: issueError } = await supabase
       .from('issues')
@@ -346,7 +347,7 @@ export default function App() {
     }
 
     if (photoFile) {
-      photoUrl = await uploadPhoto(issueData.id);
+      const photoUrl = await uploadPhoto(issueData.id);
       if (photoUrl) {
         await supabase.from('issues').update({ photo_url: photoUrl }).eq('id', issueData.id);
       }

@@ -1,0 +1,12 @@
+
+> pulsecity@0.0.0 lint
+> eslint .
+
+
+/Users/macair/Downloads/PulseCity-Hackathon/src/App.jsx
+    4:63  error    'Legend' is defined but never used                                                                           no-unused-vars
+  206:6   warning  React Hook useEffect has a missing dependency: 'selected'. Either include it or remove the dependency array  react-hooks/exhaustive-deps
+  328:9   error    The value assigned to 'photoUrl' is not used in subsequent statements                                        no-useless-assignment
+
+✖ 3 problems (2 errors, 1 warning)
+
