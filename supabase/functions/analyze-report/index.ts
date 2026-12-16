@@ -682,6 +682,7 @@ Deno.serve(async (req) => {
           provider: {
             require_parameters: true,
             data_collection: "deny",
+            zdr: true,
           },
         }),
       }

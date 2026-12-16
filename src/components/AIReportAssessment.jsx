@@ -38,7 +38,9 @@ export default function AIReportAssessment({
   };
 
   const suggestedCategory =
-    aliases[a.category] || a.category;
+    isFallback && a.category === 'other'
+      ? currentCategory
+      : aliases[a.category] || a.category;
 
   const category = categories.find(
     c => c.id === suggestedCategory
@@ -46,7 +48,7 @@ export default function AIReportAssessment({
 
   const cleanedDescription = originalDescription
     .trim()
-    .replace(/[ \\t]+/g, ' ');
+    .replace(/[ \t]+/g, ' ');
 
   const formattedDescription = cleanedDescription
     ? cleanedDescription.charAt(0).toUpperCase() +
