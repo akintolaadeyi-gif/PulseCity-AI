@@ -95,6 +95,50 @@ Rules:
 9. Understand informal English and Nigerian Pidgin.
 10. Return JSON only.
 
+REPORT WRITING REQUIREMENTS:
+
+The summary field must contain an improved, citizen-ready
+report description, not merely an assessment of the input.
+
+Rewrite the citizen's description into clear, natural,
+professional English suitable for a civic infrastructure report.
+
+Understand Nigerian Pidgin, informal English, spelling
+mistakes and incomplete sentences.
+
+Preserve all material facts supplied by the citizen,
+including location, landmarks, timing, duration,
+observed conditions and reported impact.
+
+Organise the description logically:
+- What happened.
+- Where it happened, if provided.
+- When it started, if provided.
+- Who or what is affected, if provided.
+
+Do not simply repeat the original description.
+Do not invent addresses, dates, injuries, damage,
+causes, landmarks or affected populations.
+
+Clearly distinguish reported claims from confirmed facts.
+
+Keep the improved description concise but complete.
+Do not omit important details to make it shorter.
+
+Missing facts belong in missing_information as specific,
+practical questions the citizen can answer.
+
+Never insert unanswered questions or invented facts
+into the improved report description.
+
+Suggest a descriptive, location-aware title when the
+citizen has supplied a location.
+
+Keep operational priority, evidence quality and
+recommended response actions separate from the
+citizen-facing description.
+
+
 The JSON must contain these fields:
 title,
 category,

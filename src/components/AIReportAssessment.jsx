@@ -44,8 +44,18 @@ export default function AIReportAssessment({
     c => c.id === suggestedCategory
   );
 
+  const cleanedDescription = originalDescription
+    .trim()
+    .replace(/[ \\t]+/g, ' ');
+
+  const formattedDescription = cleanedDescription
+    ? cleanedDescription.charAt(0).toUpperCase() +
+      cleanedDescription.slice(1) +
+      (/[.!?]$/.test(cleanedDescription) ? '' : '.')
+    : '';
+
   const description = isFallback
-    ? originalDescription
+    ? formattedDescription
     : a.summary || originalDescription;
 
   async function copyValue(label, value) {
@@ -68,7 +78,7 @@ export default function AIReportAssessment({
     },
     {
       label: isFallback
-        ? 'Your original description'
+        ? 'Formatted report draft'
         : 'Improved description',
       value: description,
     },
@@ -112,7 +122,7 @@ export default function AIReportAssessment({
 
         {isFallback && (
           <div className="pc-ai-notice">
-            AI is temporarily unavailable. These suggestions
+            Full AI rewriting is temporarily unavailable. These suggestions
             use basic text screening. Photos have not
             been analysed.
           </div>
