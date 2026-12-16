@@ -85,6 +85,7 @@ export default function App() {
   const [newTitle, setNewTitle] = useState('');
   const [reportDescription, setReportDescription] = useState('');
   const [aiAssessment, setAiAssessment] = useState(null);
+  const [aiModalOpen, setAiModalOpen] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState('');
   const [photoFile, setPhotoFile] = useState(null);
@@ -595,6 +596,7 @@ export default function App() {
       }
 
       setAiAssessment(data);
+      setAiModalOpen(true);
     } catch {
       setAiError(
         'Automated assessment is temporarily unavailable. You can still submit your report and photograph for human review.'
@@ -606,8 +608,12 @@ export default function App() {
 
   const handleSubmitReport = async (e) => {
     e.preventDefault();
+    if (aiModalOpen || aiLoading || uploadingPhoto) return;
     if (!newTitle.trim() || !pendingLocation ||
-        !selectedCategory || !LOCALITIES.includes(reportLocality)) return;
+        !selectedCategory || !LOCALITIES.includes(reportLocality)) {
+      setAiError('Please complete the title, category and report location before submitting.');
+      return;
+    }
 
 
     const { data: issueData, error: issueError } = await supabase
@@ -627,6 +633,7 @@ export default function App() {
 
     if (issueError) {
       console.error('Error submitting issue:', issueError);
+      setAiError('Your report could not be submitted. Please try again.');
       return;
     }
 
@@ -1136,6 +1143,22 @@ export default function App() {
                     <br />
                     Pin dropped. Describe the issue below.
                   </p>
+
+                  <label className="report-locality">
+                    Report category
+                    <select
+                      required
+                      value={selectedCategory}
+                      onChange={e => setSelectedCategory(e.target.value)}
+                    >
+                      {CATEGORIES.map(category => (
+                        <option key={category.id} value={category.id}>
+                          {category.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
                   <label className="report-locality">
                     Report locality
                     <select
@@ -1205,7 +1228,7 @@ export default function App() {
                     disabled={aiLoading || reportDescription.trim().length < 5}
                     style={{ width: '100%', marginTop: 12 }}
                   >
-                    {aiLoading ? 'Analysing your report...' : 'Analyse with AI'}
+                    {aiLoading ? 'Analysing your report...' : 'Improve with AI'}
                   </button>
 
                   {aiError && (
@@ -1218,22 +1241,24 @@ export default function App() {
                   )}
 
                   <AIReportAssessment
-                    result={aiAssessment}
-                    onApplyTitle={setNewTitle}
-                    onApplyCategory={(category) => {
-                      if (CATEGORIES.some((c) => c.id === category)) {
-                        setSelectedCategory(category);
-                      } else {
-                        setAiError(
-                          'The suggested category is not available in the current category list. Please retain your selected category for now.'
-                        );
-                      }
+                    result={aiModalOpen ? aiAssessment : null}
+                    categories={CATEGORIES}
+                    currentCategory={selectedCategory}
+                    originalDescription={reportDescription}
+                    onApply={({ title, category, description }) => {
+                      setNewTitle(title);
+                      setSelectedCategory(category);
+                      setReportDescription(description.slice(0, 3000));
+                      setAiModalOpen(false);
                     }}
-                    onDismiss={() => setAiAssessment(null)}
+                    onDismiss={() => {
+                      setAiModalOpen(false);
+                      setAiAssessment(null);
+                    }}
                   />
 
                   <div className="report-form-actions">
-                    <button type="submit" disabled={uploadingPhoto || aiLoading}>
+                    <button type="submit" disabled={uploadingPhoto || aiLoading || aiModalOpen}>
                       {uploadingPhoto ? 'Uploading...' : 'Submit'}
                     </button>
                     <button type="button" className="secondary" onClick={handleCancelReport}>
@@ -1286,6 +1311,20 @@ export default function App() {
                 </button>
               )}
               <h3>{getCategory(selected.category)?.emoji} {selected.title}</h3>
+
+              <p className="pc-report-location">
+                📍 {selected.city
+                  ? `${selected.city}, Cross River State`
+                  : 'Locality not specified'}
+              </p>
+
+              {selected.description && (
+                <div className="pc-report-description">
+                  <h4>Description</h4>
+                  <p>{selected.description}</p>
+                </div>
+              )}
+
               <p className="issue-owner">
                 {selected.user_id === user.id ? '(Your report)' : `(Citizen report)`}
               </p>
@@ -1422,6 +1461,9 @@ export default function App() {
                       <div key={issue.id} className="issue-item" onClick={() => setSelected(issue)}>
                         <p>
                           <strong>{getCategory(issue.category)?.emoji} {issue.title}</strong>
+                        </p>
+                        <p className="pc-report-location">
+                          📍 {issue.city || 'Locality not specified'}
                         </p>
                         <p className={`status ${issue.status}`}>{issue.status}</p>
                       </div>
