@@ -253,7 +253,7 @@ Deno.serve(async (req) => {
           "Authorization": `Bearer ${apiKey}`,
           "X-Title": "PulseCity AI",
         },
-        signal: AbortSignal.timeout(45000),
+        signal: AbortSignal.timeout(75000),
         body: JSON.stringify({
           model,
           messages: [
@@ -271,7 +271,7 @@ Deno.serve(async (req) => {
             },
           ],
           temperature: 0.2,
-          max_tokens: 2048,
+          max_tokens: 4096,
           response_format: {
             type: "json_object",
           },

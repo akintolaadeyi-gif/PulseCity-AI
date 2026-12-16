@@ -1,3 +1,5 @@
+import CityAnalytics from './components/CityAnalytics';
+import { prepareReportImage } from './lib/prepareReportImage';
 import ResponseCoordination from './components/ResponseCoordination';
 import RiskReviewQueue from './components/RiskReviewQueue';
 import IncidentCorrelation from './components/IncidentCorrelation';
@@ -5,12 +7,23 @@ import AIReportAssessment from './components/AIReportAssessment';
 import MapView from './MapView';
 import { useState, useEffect } from 'react';
 import { supabase } from './supabaseClient';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import './App.css';
+import './PulseCity.css';
 
-const ABUJA_CENTER = { lat: 9.0765, lng: 7.3986 };
+const CITIES = {
+  Calabar: { lat: 4.9757, lng: 8.3417 },
+  Ogoja: { lat: 6.6587, lng: 8.7992 },
+};
 
 const CATEGORIES = [
+  { id: 'drainage', label: 'Blocked Drainage', emoji: '💧', color: '#0d9488' },
+  { id: 'erosion', label: 'Soil Erosion', emoji: '⛰️', color: '#a16207' },
+  { id: 'landslide', label: 'Landslide', emoji: '⚠️', color: '#b91c1c' },
+  { id: 'structural', label: 'Structural Hazard', emoji: '🏚️', color: '#dc2626' },
+  { id: 'waste', label: 'Waste & Sanitation', emoji: '🗑️', color: '#64748b' },
+  { id: 'health', label: 'Public Health', emoji: '🏥', color: '#db2777' },
+  { id: 'safety', label: 'Public Safety', emoji: '🛡️', color: '#ea580c' },
+  { id: 'other', label: 'Other Concern', emoji: '📍', color: '#475569' },
   { id: 'pothole', label: 'Pothole', emoji: '🔴', color: '#e63946' },
   { id: 'flood', label: 'Flood', emoji: '🟠', color: '#f4a261' },
   { id: 'fixed_road', label: 'Fixed Road', emoji: '🟢', color: '#2a9d8f' },
@@ -35,6 +48,7 @@ const getPinColor = (id) => getCategory(id)?.color || '#777777';
 
 export default function App() {
   const [user, setUser] = useState(null);
+  const [activeCity, setActiveCity] = useState('Calabar');
   const [roleProfile, setRoleProfile] = useState(null);
   const userRole =
     user && roleProfile?.userId === user.id
@@ -72,7 +86,7 @@ export default function App() {
   const [filterStatus, setFilterStatus] = useState('all');
   const [filterDateRange, setFilterDateRange] = useState('all');
   const [filterAssignedStaff, setFilterAssignedStaff] = useState('all');
-  const [chartData, setChartData] = useState([]);
+
 
   // Notifications
   const [notifications, setNotifications] = useState([]);
@@ -218,23 +232,7 @@ export default function App() {
       const { data, error } = await query.order('created_at', { ascending: false });
       if (!error && data) {
         setIssues(data);
-        if (userRole === 'admin' || userRole === 'staff') {
-          const categoryCount = {};
-          CATEGORIES.forEach((cat) => {
-            categoryCount[cat.id] = 0;
-          });
-          data.forEach((issue) => {
-            if (categoryCount[issue.category] !== undefined) {
-              categoryCount[issue.category]++;
-            }
-          });
-          const chartData = CATEGORIES.map((cat) => ({
-            name: cat.label,
-            count: categoryCount[cat.id],
-            color: cat.color,
-          }));
-          setChartData(chartData);
-        }
+
       }
     };
 
@@ -321,6 +319,8 @@ export default function App() {
   const handlePhotoSelect = (e) => {
     const file = e.target.files?.[0];
     if (file) {
+      setAiAssessment(null);
+      setAiError('');
       setPhotoFile(file);
       const reader = new FileReader();
       reader.onload = (event) => setPhotoPreview(event.target?.result);
@@ -396,12 +396,35 @@ export default function App() {
     setAiAssessment(null);
 
     try {
+      const image = await prepareReportImage(photoFile);
+
       const { data, error } = await supabase.functions.invoke(
         'analyze-report',
-        { body: { description } }
+        {
+          body: {
+            description,
+            ...(image ? { image } : {}),
+          },
+        }
       );
 
       if (error || !data?.success) {
+        let details = data;
+
+        if (error?.context instanceof Response) {
+          try {
+            details = await error.context.clone().json();
+          } catch {
+            details = null;
+          }
+        }
+
+        console.error('AI assessment failed:', {
+          message: error?.message,
+          status: error?.context?.status,
+          response: details,
+        });
+
         throw new Error('AI analysis is temporarily unavailable.');
       }
 
@@ -426,6 +449,7 @@ export default function App() {
         title: newTitle.trim(),
         description: reportDescription.trim() || newTitle.trim(),
         category: selectedCategory,
+        city: activeCity,
         lat: pendingLocation.lat,
         lng: pendingLocation.lng,
         status: 'open',
@@ -625,23 +649,45 @@ export default function App() {
     <>
       <div className="app">
         <div className="map-area">
+        <div className="city-switcher">
+          <label htmlFor="active-city">Explore city</label>
+          <select
+            id="active-city"
+            value={activeCity}
+            disabled={isReporting}
+            onChange={e => {
+              setActiveCity(e.target.value);
+              setSelected(null);
+              setPendingLocation(null);
+            }}
+          >
+            {Object.keys(CITIES).map(city => (
+              <option key={city} value={city}>
+                {city}
+              </option>
+            ))}
+          </select>
+        </div>
+
         <MapView
-          center={ABUJA_CENTER}
+          center={CITIES[activeCity]}
           zoom={13}
-          issues={issues}
+          issues={issues.filter(
+            issue => issue.city === activeCity
+          )}
           getColor={getPinColor}
           onSelect={setSelected}
           onMapClick={handleMapClick}
           pendingLocation={pendingLocation}
         />
-          <div className="map-legend" aria-label="Map legend">
+          <details className="map-legend" aria-label="Map legend"><summary>Map legend</summary>
             {CATEGORIES.map((cat) => (
               <div key={cat.id} className="legend-item">
                 <span className="legend-dot" style={{ background: cat.color }} />
                 {cat.label}
               </div>
             ))}
-          </div>
+          </details>
         </div>
 
         <div className="sidebar">
@@ -649,7 +695,11 @@ export default function App() {
           <div className="sidebar-header">
             <div>
               <h1>PulseCity</h1>
-              <p>{userRole === 'admin' || userRole === 'staff' ? 'Admin Dashboard' : 'Report & track issues'}</p>
+              <p>{userRole === 'admin'
+                ? 'Administrator workspace'
+                : userRole === 'staff'
+                  ? 'Response officer workspace'
+                  : 'Report & track issues'}</p>
             </div>
             <div className="header-actions">
               {(userRole === 'admin' || userRole === 'staff') && (
@@ -689,24 +739,23 @@ export default function App() {
           {/* Admin Dashboard */}
           {(userRole === 'admin' || userRole === 'staff') && !isReporting && !selected && (
             <div className="admin-dashboard">
-              <h3>Dashboard</h3>
 
-              <div className="analytics-section">
-                <h4>Issues by Category</h4>
-                <ResponsiveContainer width="100%" height={260}>
-                  <BarChart data={chartData} layout="vertical" margin={{ top: 4, right: 12, bottom: 4, left: 4 }}>
-                    <CartesianGrid strokeDasharray="3 3" horizontal={false} />
-                    <XAxis type="number" allowDecimals={false} />
-                    <YAxis type="category" dataKey="name" width={80} tick={{ fontSize: 12 }} interval={0} />
-                    <Tooltip />
-                    <Bar dataKey="count" radius={[0, 4, 4, 0]}>
-                      {chartData.map((entry) => (
-                        <Cell key={entry.name} fill={entry.color} />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
+
+              <CityAnalytics
+                issues={issues}
+                categories={CATEGORIES}
+                city={activeCity}
+              />
+
+              <details className="pc-workspace">
+                <summary>Risk review queue</summary>
+                <RiskReviewQueue />
+              </details>
+
+              <details className="pc-workspace">
+                <summary>Response coordination</summary>
+                <ResponseCoordination />
+              </details>
 
               <div className="filter-section">
                 <h4>Filters</h4>
@@ -750,7 +799,7 @@ export default function App() {
                 </select>
               </div>
 
-              <p className="issue-count">Total: {issues.length} issues</p>
+              <p className="issue-count">Total: {issues.filter(i => i.city === activeCity).length} issues</p>
             </div>
           )}
 
@@ -910,6 +959,44 @@ export default function App() {
 
           {selected ? (
             <div className="issue-card">
+              {selected && user && selected.user_id === user.id && (
+                <button
+                  type="button"
+                  disabled={aiLoading}
+                  onClick={async () => {
+                    setAiLoading(true);
+
+                    try {
+                      const { data, error } =
+                        await supabase.functions.invoke(
+                          'persist-assessment',
+                          {
+                            body: { issue_id: selected.id },
+                          }
+                        );
+
+                      if (error || !data?.success) {
+                        console.error('Persistence failed:', error, data);
+                        throw new Error('Assessment unavailable');
+                      }
+
+                      window.alert(
+                        'AI assessment successfully stored.'
+                      );
+                    } catch {
+                      window.alert(
+                        'Assessment retry failed. Your report remains saved.'
+                      );
+                    } finally {
+                      setAiLoading(false);
+                    }
+                  }}
+                >
+                  {aiLoading
+                    ? 'Saving AI assessment...'
+                    : 'Retry AI Assessment'}
+                </button>
+              )}
               <h3>{getCategory(selected.category)?.emoji} {selected.title}</h3>
               <p className="issue-owner">
                 {selected.user_id === user.id ? '(Your report)' : `(Citizen report)`}
@@ -1028,9 +1115,13 @@ export default function App() {
               <div className="issues-list">
                 <h3>Issues</h3>
                 {(() => {
+                  const cityIssues = issues.filter(
+                    i => i.city === activeCity
+                  );
+
                   const filteredIssues = viewMode === 'my-issues'
-                    ? issues.filter(i => i.user_id === user.id)
-                    : issues;
+                    ? cityIssues.filter(i => i.user_id === user.id)
+                    : cityIssues;
                   return filteredIssues.length === 0 ? (
                     <p className="no-issues">No issues yet.</p>
                   ) : (

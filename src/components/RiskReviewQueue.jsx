@@ -19,6 +19,8 @@ const colours = {
 
 export default function RiskReviewQueue() {
   const [cases, setCases] = useState([]);
+  const [assessments, setAssessments] = useState({});
+  const [assessmentWarning, setAssessmentWarning] = useState('');
   const [selected, setSelected] = useState(null);
   const [priority, setPriority] = useState('unassessed');
   const [reason, setReason] = useState('');
@@ -48,6 +50,42 @@ export default function RiskReviewQueue() {
       );
 
       setCases(sorted);
+      setAssessments({});
+      setAssessmentWarning('');
+
+      if (sorted.length) {
+        const { data: links, error: linkError } = await supabase
+          .from('case_reports')
+          .select('case_id, issue_id, relationship')
+          .in('case_id', sorted.map(item => item.id))
+          .eq('relationship', 'primary');
+
+        if (linkError) {
+          setAssessmentWarning('AI assessment links unavailable.');
+        } else if (links?.length) {
+          const { data: analyses, error: analysisError } =
+            await supabase
+              .from('report_ai_analyses')
+              .select('issue_id, analysis, model')
+              .in('issue_id', links.map(link => link.issue_id));
+
+          if (analysisError) {
+            setAssessmentWarning('Stored AI assessments unavailable.');
+          } else {
+            const lookup = {};
+
+            for (const link of links) {
+              const record = analyses?.find(
+                item => item.issue_id === link.issue_id
+              );
+
+              if (record) lookup[link.case_id] = record;
+            }
+
+            setAssessments(lookup);
+          }
+        }
+      }
       setLoaded(true);
     } catch {
       setMessage('Unable to retrieve the case review queue.');
@@ -148,6 +186,45 @@ export default function RiskReviewQueue() {
 
           <p>{item.priority_reason || 'Awaiting assessment'}</p>
 
+          {assessments[item.id] ? (
+            <div style={{
+              background: '#f0fdfa',
+              border: '1px solid #99f6e4',
+              borderRadius: 8,
+              padding: 12,
+              margin: '10px 0',
+            }}>
+              <strong>AI decision support</strong>
+
+              <p>
+                Suggested priority:{' '}
+                <strong>
+                  {assessments[item.id].analysis.recommended_priority}
+                </strong>
+              </p>
+
+              <p>
+                Evidence quality:{' '}
+                {assessments[item.id].analysis.evidence_quality}
+              </p>
+
+              <p>
+                {assessments[item.id].analysis.summary}
+              </p>
+
+              <p>
+                {assessments[item.id].analysis.priority_reason}
+              </p>
+
+              <small>
+                Unverified AI recommendation.
+                Human confirmation required.
+              </small>
+            </div>
+          ) : (
+            <p>No stored AI assessment available.</p>
+          )}
+
           <button
             type="button"
             disabled={saving}
@@ -210,6 +287,10 @@ export default function RiskReviewQueue() {
             Cancel
           </button>
         </div>
+      )}
+
+      {assessmentWarning && (
+        <p role="status">{assessmentWarning}</p>
       )}
 
       {message && <p role="status">{message}</p>}

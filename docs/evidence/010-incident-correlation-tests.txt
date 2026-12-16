@@ -1,0 +1,65 @@
+TAP version 13
+# Subtest: identical coordinates have zero distance
+ok 1 - identical coordinates have zero distance
+  ---
+  duration_ms: 3.825237
+  ...
+# Subtest: nearby coordinates are correctly measured
+ok 2 - nearby coordinates are correctly measured
+  ---
+  duration_ms: 0.322803
+  ...
+# Subtest: invalid coordinates are rejected
+ok 3 - invalid coordinates are rejected
+  ---
+  duration_ms: 0.210445
+  ...
+# Subtest: identical text has similarity of one
+ok 4 - identical text has similarity of one
+  ---
+  duration_ms: 15.038287
+  ...
+# Subtest: related nearby incidents are suggested
+ok 5 - related nearby incidents are suggested
+  ---
+  duration_ms: 1.074658
+  ...
+# Subtest: distant incidents are excluded
+ok 6 - distant incidents are excluded
+  ---
+  duration_ms: 0.337834
+  ...
+# Subtest: a report cannot match itself
+ok 7 - a report cannot match itself
+  ---
+  duration_ms: 0.262364
+  ...
+# Subtest: old incidents are excluded
+ok 8 - old incidents are excluded
+  ---
+  duration_ms: 0.288306
+  ...
+# Subtest: completed incidents are excluded
+ok 9 - completed incidents are excluded
+  ---
+  duration_ms: 0.645074
+  ...
+# Subtest: possible duplicates require human review
+ok 10 - possible duplicates require human review
+  ---
+  duration_ms: 0.926276
+  ...
+# Subtest: reports in different cities are excluded
+ok 11 - reports in different cities are excluded
+  ---
+  duration_ms: 0.482016
+  ...
+1..11
+# tests 11
+# suites 0
+# pass 11
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 228.622707

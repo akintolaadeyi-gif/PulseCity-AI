@@ -1,45 +1,35 @@
 import { useEffect, useRef } from 'react';
 import * as maplibregl from 'maplibre-gl';
-import { Protocol } from 'pmtiles';
-import { layers, namedFlavor } from '@protomaps/basemaps';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 
 // Bundlers move MapLibre's files around, so tell it where its worker ended up.
 maplibregl.setWorkerUrl(workerUrl);
 
-// Our own map: a single PMTiles file of Abuja built from OpenStreetMap data,
-// served as a static file with the app. No API key, no third-party map service.
-const MAP_FILE_URL = import.meta.env.VITE_MAP_PMTILES_URL || '/abuja.pmtiles';
-
-// Fonts and icons for map labels (free, open-source Protomaps assets).
-const ASSETS_URL = 'https://protomaps.github.io/basemaps-assets';
-
-let protocolAdded = false;
-function ensurePmtilesProtocol() {
-  if (protocolAdded) return;
-  const protocol = new Protocol();
-  maplibregl.addProtocol('pmtiles', protocol.tile);
-  protocolAdded = true;
-}
-
+// Regional basemap for the hackathon MVP.
+// OpenStreetMap attribution must remain visible.
 function buildStyle() {
-  const fileUrl = new URL(MAP_FILE_URL, window.location.origin).href;
   return {
     version: 8,
-    glyphs: `${ASSETS_URL}/fonts/{fontstack}/{range}.pbf`,
-    sprite: `${ASSETS_URL}/sprites/v4/light`,
     sources: {
-      protomaps: {
-        type: 'vector',
-        url: `pmtiles://${fileUrl}`,
-        attribution: '© <a href="https://openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      streets: {
+        type: 'raster',
+        tiles: [
+          'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+        ],
+        tileSize: 256,
+        attribution:
+          '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',
+        maxzoom: 19,
       },
     },
-    // Map styling without points of interest, so citizen reports stand out.
-    layers: layers('protomaps', namedFlavor('light'), { lang: 'en' }).filter(
-      (layer) => layer.id !== 'pois'
-    ),
+    layers: [
+      {
+        id: 'street-map',
+        type: 'raster',
+        source: 'streets',
+      },
+    ],
   };
 }
 
@@ -72,7 +62,6 @@ export default function MapView({ center, zoom, issues, getColor, onSelect, onMa
 
   // Create the map once.
   useEffect(() => {
-    ensurePmtilesProtocol();
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: buildStyle(),
@@ -92,6 +81,15 @@ export default function MapView({ center, zoom, issues, getColor, onSelect, onMa
     // The map is created once; center and zoom are only the starting view.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Reposition the map when the active city changes.
+  useEffect(() => {
+    mapRef.current?.flyTo({
+      center: [center.lng, center.lat],
+      zoom,
+      essential: true,
+    });
+  }, [center.lat, center.lng, zoom]);
 
   // Draw a pin for every issue.
   useEffect(() => {
