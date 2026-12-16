@@ -5,7 +5,7 @@ import RiskReviewQueue from './components/RiskReviewQueue';
 import IncidentCorrelation from './components/IncidentCorrelation';
 import AIReportAssessment from './components/AIReportAssessment';
 import MapView from './MapView';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { supabase } from './supabaseClient';
 import './App.css';
 import './PulseCity.css';
@@ -78,6 +78,12 @@ export default function App() {
   const [authError, setAuthError] = useState('');
 
   const [issues, setIssues] = useState([]);
+  const submittingRef = useRef(false);
+  const [submittingReport, setSubmittingReport] = useState(false);
+
+  const [issuesError, setIssuesError] = useState('');
+  const [issuesLoading, setIssuesLoading] = useState(true);
+
   const [selected, setSelected] = useState(null);
   const [isReporting, setIsReporting] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState(null);
@@ -133,6 +139,21 @@ export default function App() {
         setUser(nextUser);
 
         if (!nextUser) {
+          setIssues([]);
+          setIssuesError('');
+          setIssuesLoading(true);
+          setAiAssessment(null);
+          setAiModalOpen(false);
+          setSignedPhoto(null);
+          setReportDescription('');
+          setNewTitle('');
+          setPhotoFile(null);
+          setPhotoPreview(null);
+          setSelectedCategory(null);
+          setPendingLocation(null);
+          setViewMode('all');
+          setTimeline([]);
+          setComments([]);
           setRoleProfile(null);
           setSelected(null);
           setIsReporting(false);
@@ -223,70 +244,110 @@ export default function App() {
     fetchStaff();
   }, [userRole]);
 
-  // Fetch issues with filters
+  // Retrieve only records authorised by Supabase RLS.
   useEffect(() => {
     if (!user) return;
 
-    const fetchIssues = async () => {
-      let query = supabase.from('issues').select('*')
-        .in('city', [
-          ...LOCALITIES,
-          'Calabar Municipal',
-          'Calabar South',
-          'Cross River',
-        ]);
+    let active = true;
+    let request = 0;
 
-      // All users see all issues (for upvoting duplicates and tracking)
+    const fetchIssues = async () => {
+      const current = ++request;
+      setIssuesLoading(true);
+      setIssuesError('');
+
+      let query = supabase.from('issues').select('*');
+
       if (filterCategory !== 'all') {
         query = query.eq('category', filterCategory);
       }
+
       if (filterStatus !== 'all') {
         query = query.eq('status', filterStatus);
       }
 
-      // Staff-only filters
-      if (userRole === 'admin' || userRole === 'staff') {
+      if (['admin', 'staff'].includes(userRole)) {
         if (filterAssignedStaff !== 'all') {
-          query = query.eq('assigned_staff_id', filterAssignedStaff);
+          query = query.eq(
+            'assigned_staff_id',
+            filterAssignedStaff
+          );
         }
-        if (filterDateRange === '7days') {
-          const sevenDaysAgo = new Date();
-          sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
-          query = query.gte('created_at', sevenDaysAgo.toISOString());
-        } else if (filterDateRange === '30days') {
-          const thirtyDaysAgo = new Date();
-          thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-          query = query.gte('created_at', thirtyDaysAgo.toISOString());
+
+        if (['7days', '30days'].includes(filterDateRange)) {
+          const date = new Date();
+          date.setDate(
+            date.getDate() -
+            (filterDateRange === '7days' ? 7 : 30)
+          );
+
+          query = query.gte(
+            'created_at',
+            date.toISOString()
+          );
         }
       }
 
-      const { data, error } = await query.order('created_at', { ascending: false });
-      if (!error && data) {
-        setIssues(data);
+      try {
+        const { data, error } = await query.order(
+          'created_at',
+          { ascending: false }
+        );
 
+        if (!active || current !== request) return;
+
+        if (error) throw error;
+
+        setIssues(data || []);
+
+        setSelected(previous => previous
+          ? (data || []).find(i => i.id === previous.id) || null
+          : null
+        );
+      } catch {
+        if (!active || current !== request) return;
+
+        setIssuesError(
+          'Unable to load reports. Please refresh and try again.'
+        );
+      } finally {
+        if (active && current === request) {
+          setIssuesLoading(false);
+        }
       }
     };
 
     fetchIssues();
 
     const channel = supabase
-      .channel('issues-changes')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'issues' }, (payload) => {
-        if (payload.eventType === 'INSERT') {
-          setIssues((prev) => [payload.new, ...prev]);
-        } else if (payload.eventType === 'UPDATE') {
-          setIssues((prev) => prev.map((i) => (i.id === payload.new.id ? payload.new : i)));
-          setSelected((current) =>
-            current?.id === payload.new.id ? payload.new : current
-          );
-        } else if (payload.eventType === 'DELETE') {
-          setIssues((prev) => prev.filter((i) => i.id !== payload.old.id));
+      .channel(`issues-changes-${user.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'issues'
+        },
+        fetchIssues
+      )
+      .subscribe(status => {
+        if (status === 'SUBSCRIBED' && active) {
+          fetchIssues();
         }
-      })
-      .subscribe();
+      });
 
-    return () => supabase.removeChannel(channel);
-  }, [user, userRole, filterCategory, filterStatus, filterDateRange, filterAssignedStaff]);
+    return () => {
+      active = false;
+      supabase.removeChannel(channel);
+    };
+  }, [
+    user,
+    userRole,
+    filterCategory,
+    filterStatus,
+    filterDateRange,
+    filterAssignedStaff
+  ]);
 
   useEffect(() => {
     if (!selected) return;
@@ -616,6 +677,13 @@ export default function App() {
     }
 
 
+
+    if (submittingRef.current) return;
+
+    submittingRef.current = true;
+    setSubmittingReport(true);
+
+    try {
     const { data: issueData, error: issueError } = await supabase
       .from('issues')
       .insert({
@@ -681,6 +749,11 @@ export default function App() {
     setAiAssessment(null);
     setAiError('');
 
+    setIssues(previous => [
+      issueData,
+      ...previous.filter(issue => issue.id !== issueData.id)
+    ]);
+
     setSelected(issueData);
     setIsReporting(false);
     setSelectedCategory(null);
@@ -688,6 +761,15 @@ export default function App() {
     setNewTitle('');
     setPhotoFile(null);
     setPhotoPreview(null);
+    } catch {
+      setAiError(
+        'Unable to complete submission. Check My Issues before retrying.'
+      );
+    } finally {
+      submittingRef.current = false;
+      setSubmittingReport(false);
+    }
+
   };
 
   const handleStatusChange = async (newStatus) => {
@@ -1258,8 +1340,8 @@ export default function App() {
                   />
 
                   <div className="report-form-actions">
-                    <button type="submit" disabled={uploadingPhoto || aiLoading || aiModalOpen}>
-                      {uploadingPhoto ? 'Uploading...' : 'Submit'}
+                    <button type="submit" disabled={submittingReport || uploadingPhoto || aiLoading || aiModalOpen}>
+                      {submittingReport ? 'Submitting...' : 'Submit report'}
                     </button>
                     <button type="button" className="secondary" onClick={handleCancelReport}>
                       Cancel
@@ -1448,8 +1530,18 @@ export default function App() {
             !isReporting && (
               <div className="issues-list">
                 <h3>Issues</h3>
+                {issuesLoading && (
+                  <p role="status">Loading reports...</p>
+                )}
+                {issuesError && (
+                  <p role="alert">{issuesError}</p>
+                )}
+
                 {(() => {
-                  const cityIssues = issues.filter(isRegionalIssue);
+                  const cityIssues = issues.filter(issue =>
+                    isRegionalIssue(issue) ||
+                    issue.user_id === user.id
+                  );
 
                   const filteredIssues = viewMode === 'my-issues'
                     ? cityIssues.filter(i => i.user_id === user.id)

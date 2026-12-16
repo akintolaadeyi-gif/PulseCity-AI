@@ -67,7 +67,9 @@ export default function AIReportAssessment({
       value: category?.label || 'Keep selected category',
     },
     {
-      label: 'Improved description',
+      label: isFallback
+        ? 'Your original description'
+        : 'Improved description',
       value: description,
     },
   ];
@@ -153,7 +155,7 @@ export default function AIReportAssessment({
         <div className="pc-ai-missing">
           <h3>Make your report more helpful</h3>
 
-          <p>Consider adding these details:</p>
+          <p>Add any of these details you can confirm before submitting your report:</p>
 
           <ul>
             {(a.missing_information || []).map((item, i) => (
@@ -190,7 +192,7 @@ export default function AIReportAssessment({
             description,
           })}
         >
-          Use analysis
+          {isFallback ? 'Use suggestions' : 'Use analysis'}
         </button>
       </div>
     </dialog>
