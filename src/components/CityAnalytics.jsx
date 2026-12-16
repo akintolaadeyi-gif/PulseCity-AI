@@ -3,9 +3,7 @@ export default function CityAnalytics({
   categories,
   city,
 }) {
-  const cityReports = issues.filter(
-    issue => issue.city === city
-  );
+  const cityReports = issues;
 
   const completed = cityReports.filter(
     issue => ['completed', 'resolved'].includes(issue.status)
@@ -33,7 +31,7 @@ export default function CityAnalytics({
         CIVIC INTELLIGENCE
       </div>
 
-      <h2>City overview</h2>
+      <h2>State overview</h2>
 
       <p className="pc-muted">
         {city} · Individual civic reports
@@ -67,7 +65,7 @@ export default function CityAnalytics({
           <div className="pc-empty">
             <strong>No matching reports</strong>
             <p>
-              Reports matching this city's current
+              Reports matching the state's current
               filters will appear here.
             </p>
           </div>

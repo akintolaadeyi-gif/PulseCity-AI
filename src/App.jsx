@@ -10,10 +10,19 @@ import { supabase } from './supabaseClient';
 import './App.css';
 import './PulseCity.css';
 
-const CITIES = {
-  Calabar: { lat: 4.9757, lng: 8.3417 },
-  Ogoja: { lat: 6.6587, lng: 8.7992 },
-};
+const REGION_CENTER = { lat: 5.95, lng: 8.65 };
+
+const LOCALITIES = [
+  'Abi', 'Akamkpa', 'Akpabuyo', 'Bakassi',
+  'Bekwarra', 'Biase', 'Boki', 'Calabar',
+  'Etung', 'Ikom', 'Obanliku', 'Obubra',
+  'Obudu', 'Odukpani', 'Ogoja', 'Yakurr', 'Yala',
+];
+
+const isRegionalIssue = issue =>
+  [...LOCALITIES, 'Calabar Municipal', 'Calabar South', 'Cross River']
+    .includes(issue.city);
+
 
 const CATEGORIES = [
   { id: 'drainage', label: 'Blocked Drainage', emoji: '💧', color: '#0d9488' },
@@ -48,14 +57,22 @@ const getPinColor = (id) => getCategory(id)?.color || '#777777';
 
 export default function App() {
   const [user, setUser] = useState(null);
-  const [activeCity, setActiveCity] = useState('Calabar');
+  const [reportLocality, setReportLocality] = useState('');
   const [roleProfile, setRoleProfile] = useState(null);
   const userRole =
     user && roleProfile?.userId === user.id
       ? roleProfile.role
       : 'citizen';
   const [loading, setLoading] = useState(true);
-  const [authMode, setAuthMode] = useState('login');
+  const [authMode, setAuthMode] = useState(() =>
+    new URLSearchParams(window.location.search).has('recovery')
+      ? 'reset'
+      : 'login'
+  );
+  const [recoveryReady, setRecoveryReady] = useState(false);
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [authNotice, setAuthNotice] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
@@ -71,6 +88,7 @@ export default function App() {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState('');
   const [photoFile, setPhotoFile] = useState(null);
+  const [signedPhoto, setSignedPhoto] = useState(null);
   const [photoPreview, setPhotoPreview] = useState(null);
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
@@ -99,7 +117,13 @@ export default function App() {
     let generation = 0;
 
     const { data } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
+      (event, session) => {
+        if (event === 'PASSWORD_RECOVERY') {
+          setAuthMode('reset');
+          setRecoveryReady(true);
+          setPassword('');
+          setConfirmPassword('');
+        }
         if (!active) return;
 
         const current = ++generation;
@@ -203,7 +227,13 @@ export default function App() {
     if (!user) return;
 
     const fetchIssues = async () => {
-      let query = supabase.from('issues').select('*');
+      let query = supabase.from('issues').select('*')
+        .in('city', [
+          ...LOCALITIES,
+          'Calabar Municipal',
+          'Calabar South',
+          'Cross River',
+        ]);
 
       // All users see all issues (for upvoting duplicates and tracking)
       if (filterCategory !== 'all') {
@@ -291,24 +321,148 @@ export default function App() {
     return () => supabase.removeChannel(channel);
   }, [selected]);
 
+  useEffect(() => {
+    let active = true;
+
+    const loadPrivatePhoto = async () => {
+      if (!selected?.photo_url || !user) return;
+
+      let path = selected.photo_url;
+
+      if (path.startsWith('http')) {
+        try {
+          const url = new URL(path);
+          const prefix = '/storage/v1/object/public/issue-photos/';
+          if (!url.pathname.startsWith(prefix)) return;
+          path = decodeURIComponent(
+            url.pathname.slice(prefix.length)
+          );
+        } catch {
+          return;
+        }
+      }
+
+      if (!path.startsWith(selected.id + '/')) return;
+
+      const { data, error } = await supabase.storage
+        .from('issue-photos')
+        .createSignedUrl(path, 300);
+
+      if (active && !error && data?.signedUrl) {
+        setSignedPhoto({
+          issueId: selected.id,
+          userId: user.id,
+          path: selected.photo_url,
+          url: data.signedUrl,
+        });
+      }
+    };
+
+    loadPrivatePhoto();
+
+    return () => {
+      active = false;
+    };
+  }, [selected?.id, selected?.photo_url, user]);
+
   const handleAuth = async (e) => {
     e.preventDefault();
     setAuthError('');
+    setAuthNotice('');
+    setAuthBusy(true);
 
     try {
-      if (authMode === 'login') {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (authMode === 'forgot') {
+        const { error } = await supabase.auth.resetPasswordForEmail(
+          email.trim(),
+          {
+            redirectTo: window.location.origin + '/?recovery=1',
+          }
+        );
+
         if (error) throw error;
+
+        setAuthNotice(
+          'If an account exists for this email, a reset link has been sent.'
+        );
+
+      } else if (authMode === 'reset') {
+        if (!recoveryReady || !user) {
+          throw new Error('Invalid or expired recovery link.');
+        }
+
+        if (password.length < 8) {
+          throw new Error('Use at least eight characters.');
+        }
+
+        if (password !== confirmPassword) {
+          throw new Error('Passwords do not match.');
+        }
+
+        const { error } = await supabase.auth.updateUser({
+          password,
+        });
+
+        if (error) throw error;
+
+        const { error: logoutError } =
+          await supabase.auth.signOut();
+
+        if (logoutError) throw logoutError;
+
+        window.history.replaceState({}, '', '/');
+        setRecoveryReady(false);
+        setAuthMode('login');
+        setPassword('');
+        setConfirmPassword('');
+        setAuthNotice(
+          'Password updated. Sign in with your new password.'
+        );
+
+      } else if (authMode === 'login') {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
+
+        if (error) throw error;
+
       } else {
-        const { error } = await supabase.auth.signUp({ email, password });
+        const { error } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+        });
+
         if (error) throw error;
-        setAuthError('Check your email to confirm signup!');
+
+        setAuthNotice('Check your email to confirm your account.');
       }
-      setEmail('');
-      setPassword('');
+
     } catch (err) {
-      setAuthError(err.message);
+      setAuthError(err.message || 'Something went wrong.');
+    } finally {
+      setAuthBusy(false);
     }
+  };
+
+  const changeAuthMode = async (mode) => {
+    if (authMode === 'reset') {
+      const { error } = await supabase.auth.signOut();
+
+      if (error) {
+        setAuthError('Could not end the recovery session.');
+        return;
+      }
+
+      window.history.replaceState({}, '', '/');
+      setRecoveryReady(false);
+    }
+
+    setAuthMode(mode);
+    setAuthError('');
+    setAuthNotice('');
+    setPassword('');
+    setConfirmPassword('');
   };
 
   const handleLogout = async () => {
@@ -319,6 +473,18 @@ export default function App() {
   const handlePhotoSelect = (e) => {
     const file = e.target.files?.[0];
     if (file) {
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+        window.alert('Please select a JPG, PNG or WebP image.');
+        e.target.value = '';
+        return;
+      }
+
+      if (file.size > 5 * 1024 * 1024) {
+        window.alert('Please select an image smaller than 5 MB.');
+        e.target.value = '';
+        return;
+      }
+
       setAiAssessment(null);
       setAiError('');
       setPhotoFile(file);
@@ -343,8 +509,7 @@ export default function App() {
       return null;
     }
 
-    const { data } = supabase.storage.from('issue-photos').getPublicUrl(filePath);
-    return data?.publicUrl;
+    return filePath;
   };
 
   const handleMapClick = (location) => {
@@ -353,6 +518,7 @@ export default function App() {
   };
 
   const handleStartReport = () => {
+    setReportLocality('');
     setReportDescription('');
     setAiAssessment(null);
     setAiError('');
@@ -431,7 +597,7 @@ export default function App() {
       setAiAssessment(data);
     } catch {
       setAiError(
-        'AI analysis could not be completed. You can still submit your report manually.'
+        'Automated assessment is temporarily unavailable. You can still submit your report and photograph for human review.'
       );
     } finally {
       setAiLoading(false);
@@ -440,7 +606,8 @@ export default function App() {
 
   const handleSubmitReport = async (e) => {
     e.preventDefault();
-    if (!newTitle.trim() || !pendingLocation || !selectedCategory) return;
+    if (!newTitle.trim() || !pendingLocation ||
+        !selectedCategory || !LOCALITIES.includes(reportLocality)) return;
 
 
     const { data: issueData, error: issueError } = await supabase
@@ -449,7 +616,7 @@ export default function App() {
         title: newTitle.trim(),
         description: reportDescription.trim() || newTitle.trim(),
         category: selectedCategory,
-        city: activeCity,
+        city: reportLocality,
         lat: pendingLocation.lat,
         lng: pendingLocation.lng,
         status: 'open',
@@ -466,7 +633,16 @@ export default function App() {
     if (photoFile) {
       const photoUrl = await uploadPhoto(issueData.id);
       if (photoUrl) {
-        await supabase.from('issues').update({ photo_url: photoUrl }).eq('id', issueData.id);
+        const { error: photoError } = await supabase
+          .from('issues')
+          .update({ photo_url: photoUrl })
+          .eq('id', issueData.id);
+
+        if (!photoError) {
+          issueData.photo_url = photoUrl;
+        } else {
+          window.alert('Report saved, but the photo could not be linked.');
+        }
       }
     }
 
@@ -508,6 +684,7 @@ export default function App() {
   };
 
   const handleStatusChange = async (newStatus) => {
+    if (!['staff', 'admin'].includes(userRole)) return;
     if (!selected) return;
 
     await supabase.from('issues').update({ status: newStatus }).eq('id', selected.id);
@@ -598,48 +775,157 @@ export default function App() {
 
   if (loading) return <div className="app"><p>Loading...</p></div>;
 
-  if (!user) {
+  if (!user || authMode === 'reset') {
     return (
       <div className="auth-container">
+
+        <div className="auth-intro">
+          <div className="auth-region">
+            CROSS RIVER STATE, NIGERIA
+          </div>
+
+          <h2>
+            Better communities<br />
+            begin with your voice.
+          </h2>
+
+          <p>
+            Report local infrastructure problems, amplify
+            community concerns and track how they are resolved.
+          </p>
+
+          <div className="auth-features">
+            <span>Report concerns</span>
+            <span>Track progress</span>
+            <span>Build safer communities</span>
+          </div>
+        </div>
+
         <div className="auth-box">
-          <h1>PulseCity</h1>
-          <p>Report & track community issues</p>
+          <div className="auth-brand">PulseCity</div>
+          <p className="auth-subtitle">
+            Report and track community issues.
+          </p>
+
+          <h2 className="auth-form-title">
+            {authMode === 'forgot' ? 'Reset your password' :
+              authMode === 'reset' ? 'Create a new password' :
+              authMode === 'signup' ? 'Create your account' :
+              'Welcome back'}
+          </h2>
 
           <form onSubmit={handleAuth}>
-            <input
-              type="email"
-              placeholder="Email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-            <input
-              type="password"
-              placeholder="Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-            <button type="submit">
-              {authMode === 'login' ? 'Login' : 'Sign Up'}
+            {authMode !== 'reset' && (
+              <label className="auth-field">
+                Email address
+                <input
+                  type="email"
+                  placeholder="you@example.com"
+                  autoComplete="email"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  required
+                />
+              </label>
+            )}
+
+            {authMode !== 'forgot' && (
+              <label className="auth-field">
+                {authMode === 'reset' ? 'New password' : 'Password'}
+                <input
+                  type="password"
+                  placeholder="Enter password"
+                  autoComplete={
+                    authMode === 'login'
+                      ? 'current-password'
+                      : 'new-password'
+                  }
+                  minLength={authMode === 'login' ? undefined : 8}
+                  value={password}
+                  onChange={e => setPassword(e.target.value)}
+                  required
+                />
+              </label>
+            )}
+
+            {authMode === 'reset' && (
+              <label className="auth-field">
+                Confirm password
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={8}
+                  value={confirmPassword}
+                  onChange={e => setConfirmPassword(e.target.value)}
+                  required
+                />
+              </label>
+            )}
+
+            {authMode === 'login' && (
+              <button
+                className="link-btn forgot-link"
+                type="button"
+                onClick={() => changeAuthMode('forgot')}
+              >
+                Forgot password?
+              </button>
+            )}
+
+            {authMode === 'reset' && !recoveryReady && (
+              <p className="auth-error" role="alert">
+                This recovery link is invalid or expired.
+                Request a new reset link.
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={
+                authBusy ||
+                (authMode === 'reset' && !recoveryReady)
+              }
+            >
+              {authBusy ? 'Please wait...' :
+                authMode === 'forgot' ? 'Send reset link' :
+                authMode === 'reset' ? 'Update password' :
+                authMode === 'signup' ? 'Create account' :
+                'Sign in'}
             </button>
           </form>
 
-          {authError && <p className="auth-error">{authError}</p>}
+          {authError && (
+            <p className="auth-error" role="alert">
+              {authError}
+            </p>
+          )}
 
-          <p className="auth-toggle">
-            {authMode === 'login' ? "Don't have an account? " : 'Already have an account? '}
+          {authNotice && (
+            <p className="auth-notice" role="status">
+              {authNotice}
+            </p>
+          )}
+
+          <div className="auth-toggle">
+            {authMode === 'login' && "New to PulseCity? "}
+            {authMode === 'signup' && 'Already have an account? '}
+
             <button
               type="button"
               className="link-btn"
-              onClick={() => {
-                setAuthMode(authMode === 'login' ? 'signup' : 'login');
-                setAuthError('');
-              }}
+              onClick={() => changeAuthMode(
+                authMode === 'login' ? 'signup' : 'login'
+              )}
             >
-              {authMode === 'login' ? 'Sign Up' : 'Login'}
+              {authMode === 'login'
+                ? 'Create account'
+                : 'Back to sign in'}
             </button>
-          </p>
+          </div>
+
+          <div className="auth-footer">
+            Community powered. Human verified.
+          </div>
         </div>
       </div>
     );
@@ -650,31 +936,14 @@ export default function App() {
       <div className="app">
         <div className="map-area">
         <div className="city-switcher">
-          <label htmlFor="active-city">Explore city</label>
-          <select
-            id="active-city"
-            value={activeCity}
-            disabled={isReporting}
-            onChange={e => {
-              setActiveCity(e.target.value);
-              setSelected(null);
-              setPendingLocation(null);
-            }}
-          >
-            {Object.keys(CITIES).map(city => (
-              <option key={city} value={city}>
-                {city}
-              </option>
-            ))}
-          </select>
+          <span className="region-indicator" />
+          <strong>Cross River State</strong>
         </div>
 
         <MapView
-          center={CITIES[activeCity]}
-          zoom={13}
-          issues={issues.filter(
-            issue => issue.city === activeCity
-          )}
+          center={REGION_CENTER}
+          zoom={7.5}
+          issues={issues.filter(isRegionalIssue)}
           getColor={getPinColor}
           onSelect={setSelected}
           onMapClick={handleMapClick}
@@ -744,7 +1013,7 @@ export default function App() {
               <CityAnalytics
                 issues={issues}
                 categories={CATEGORIES}
-                city={activeCity}
+                city="Cross River State"
               />
 
               <details className="pc-workspace">
@@ -799,7 +1068,7 @@ export default function App() {
                 </select>
               </div>
 
-              <p className="issue-count">Total: {issues.filter(i => i.city === activeCity).length} issues</p>
+              <p className="issue-count">Total: {issues.filter(isRegionalIssue).length} issues</p>
             </div>
           )}
 
@@ -867,9 +1136,27 @@ export default function App() {
                     <br />
                     Pin dropped. Describe the issue below.
                   </p>
+                  <label className="report-locality">
+                    Report locality
+                    <select
+                      required
+                      value={reportLocality}
+                      onChange={e => setReportLocality(e.target.value)}
+                    >
+                      <option value="">Choose your locality</option>
+                      {LOCALITIES.map(locality => (
+                        <option key={locality} value={locality}>
+                          {locality === 'Calabar'
+                            ? 'Calabar (Municipal / South)'
+                            : locality}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
                   <input
                     type="text"
-                    placeholder="e.g. Pothole on 3rd Avenue"
+                    placeholder="e.g. Blocked drainage near market"
                     value={newTitle}
                     onChange={(e) => setNewTitle(e.target.value)}
                     autoFocus
@@ -906,13 +1193,14 @@ export default function App() {
                   <div className="photo-upload">
                     <label>
                       📷 Attach Photo (optional)
-                      <input type="file" accept="image/*" onChange={handlePhotoSelect} />
+                      <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handlePhotoSelect} />
                     </label>
                     {photoPreview && <img src={photoPreview} alt="preview" className="photo-preview" />}
                   </div>
 
                   <button
                     type="button"
+                    className="ai-action"
                     onClick={handleAnalyzeReport}
                     disabled={aiLoading || reportDescription.trim().length < 5}
                     style={{ width: '100%', marginTop: 12 }}
@@ -1002,8 +1290,15 @@ export default function App() {
                 {selected.user_id === user.id ? '(Your report)' : `(Citizen report)`}
               </p>
 
-              {selected.photo_url && (
-                <img src={selected.photo_url} alt="issue" className="issue-photo" />
+              {selected.photo_url &&
+                signedPhoto?.issueId === selected.id &&
+                signedPhoto?.userId === user.id &&
+                signedPhoto?.path === selected.photo_url && (
+                  <img
+                    src={signedPhoto.url}
+                    alt="Reported community issue"
+                    className="issue-photo"
+                  />
               )}
 
               {(userRole === 'admin' || userRole === 'staff') && (
@@ -1038,7 +1333,7 @@ export default function App() {
 
               <div className="status-section">
                 <label>Status:</label>
-                <select value={selected.status} onChange={(e) => handleStatusChange(e.target.value)} className="status-select">
+                <select disabled={!['staff', 'admin'].includes(userRole)} value={selected.status} onChange={(e) => handleStatusChange(e.target.value)} className="status-select">
                   {STATUSES.map((s) => (
                     <option key={s} value={s}>
                       {STATUS_LABELS[s]}
@@ -1115,9 +1410,7 @@ export default function App() {
               <div className="issues-list">
                 <h3>Issues</h3>
                 {(() => {
-                  const cityIssues = issues.filter(
-                    i => i.city === activeCity
-                  );
+                  const cityIssues = issues.filter(isRegionalIssue);
 
                   const filteredIssues = viewMode === 'my-issues'
                     ? cityIssues.filter(i => i.user_id === user.id)

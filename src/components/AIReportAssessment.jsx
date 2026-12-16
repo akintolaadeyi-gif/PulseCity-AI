@@ -8,6 +8,10 @@ export default function AIReportAssessment({
 
   const a = result.assessment;
 
+  const isFallback =
+    result.assessment_method === 'rule_based' ||
+    result.model === 'pulsecity/rule-based-v1';
+
   const priorityColors = {
     urgent: '#b91c1c',
     high: '#b45309',
@@ -42,7 +46,9 @@ export default function AIReportAssessment({
         letterSpacing: '0.04em',
         textTransform: 'uppercase',
       }}>
-        PulseCity AI Assessment
+        {isFallback
+          ? 'Preliminary automated assessment'
+          : 'PulseCity AI Assessment'}
       </div>
 
       <h3 style={{
@@ -79,6 +85,22 @@ export default function AIReportAssessment({
           Unverified
         </span>
       </div>
+
+      {isFallback && (
+        <div role="status" style={{
+          background: '#fff7ed',
+          border: '1px solid #fed7aa',
+          borderRadius: 8,
+          padding: 12,
+          color: '#9a3412',
+          marginBottom: 12,
+        }}>
+          AI analysis is temporarily unavailable.
+          This assessment uses basic text screening.
+          Photographs have not been analysed.
+          Human review is required.
+        </div>
+      )}
 
       <p>{a.summary}</p>
 
@@ -135,7 +157,9 @@ export default function AIReportAssessment({
         color: '#64748b',
         marginTop: 16,
       }}>
-        AI-generated guidance only. Human verification is required.
+        {isFallback
+          ? 'Rule-based screening only. Human verification is required.'
+          : 'AI-generated guidance only. Human verification is required.'}
       </p>
 
       <div style={{

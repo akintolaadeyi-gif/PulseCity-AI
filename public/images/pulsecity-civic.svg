@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 1600 1000">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#b5d5ce"/>
+      <stop offset="1" stop-color="#edf0dc"/>
+    </linearGradient>
+    <linearGradient id="water" x2="1" y2="1">
+      <stop stop-color="#468e8e"/>
+      <stop offset="1" stop-color="#235f69"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1600" height="1000" fill="url(#sky)"/>
+  <circle cx="1200" cy="190" r="110" fill="#f9e5ae"/>
+
+  <path d="M0 440L250 200 480 410 750 160
+           1040 420 1380 190 1600 420V800H0Z"
+        fill="#719e8b"/>
+
+  <path d="M0 500Q400 300 800 500T1600 450
+           V1000H0Z" fill="#8aa687"/>
+
+  <g fill="#305f53">
+    <circle cx="100" cy="460" r="100"/>
+    <circle cx="280" cy="400" r="75"/>
+    <circle cx="1410" cy="430" r="110"/>
+    <circle cx="1530" cy="450" r="85"/>
+  </g>
+
+  <g stroke="#805b43" stroke-width="15">
+    <path d="M100 490V690"/>
+    <path d="M280 430V610"/>
+    <path d="M1410 470V700"/>
+  </g>
+
+  <g>
+    <path d="M140 490L310 370 480 490Z" fill="#975f4a"/>
+    <rect x="170" y="490" width="280" height="180"
+          fill="#e0c8a3"/>
+    <rect x="200" y="525" width="75" height="65"
+          fill="#487c7f"/>
+    <rect x="340" y="525" width="75" height="65"
+          fill="#487c7f"/>
+    <rect x="290" y="560" width="45" height="110"
+          fill="#6c5847"/>
+
+    <path d="M1030 465L1190 350 1350 465Z"
+          fill="#6b7e80"/>
+    <rect x="1060" y="465" width="260" height="185"
+          fill="#ebd8bd"/>
+    <rect x="1090" y="510" width="75" height="70"
+          fill="#517c86"/>
+    <rect x="1210" y="510" width="75" height="70"
+          fill="#517c86"/>
+  </g>
+
+  <path d="M640 610H920L1400 1000H190Z"
+        fill="#626e72"/>
+  <path d="M780 630L795 1000"
+        stroke="#e7d7ac" stroke-width="9"
+        stroke-dasharray="30 35"/>
+
+  <path d="M970 640L1040 620 1600 960V1000H1430Z"
+        fill="#a0aaa4"/>
+  <path d="M1010 655L1040 646 1540 1000H1470Z"
+        fill="url(#water)"/>
+
+  <g fill="#ceb294">
+    <ellipse cx="1060" cy="690" rx="65" ry="18"/>
+    <ellipse cx="1120" cy="725" rx="55" ry="13"/>
+  </g>
+
+  <g transform="translate(490 540)">
+    <circle cx="45" cy="40" r="28" fill="#6c4435"/>
+    <path d="M12 75Q45 58 78 75L90 180H0Z"
+          fill="#d7a745"/>
+    <path d="M20 180L10 280M67 180L80 280"
+          stroke="#263d43" stroke-width="24"/>
+    <path d="M15 85L-10 140M77 85L120 125"
+          stroke="#6c4435" stroke-width="18"
+          stroke-linecap="round"/>
+    <rect x="109" y="103" width="25" height="45"
+          rx="5" fill="#1d3038"/>
+  </g>
+
+  <g transform="translate(850 410)">
+    <path d="M0 55C0-15 100-15 100 55
+             C100 95 50 145 50 145
+             S0 95 0 55Z" fill="#087f65"/>
+    <circle cx="50" cy="45" r="24" fill="#fff"/>
+  </g>
+
+  <g opacity=".28" fill="none" stroke="#fff"
+     stroke-width="2">
+    <circle cx="900" cy="480" r="115"/>
+    <circle cx="900" cy="480" r="165"/>
+  </g>
+</svg>

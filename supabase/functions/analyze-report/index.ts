@@ -338,6 +338,139 @@ async function analyzeWithGemini() {
   }
 }
 
+
+// Deterministic preliminary screening.
+// No external AI provider or image analysis is used.
+function preliminaryAssessment(
+  input: z.infer<typeof InputSchema>,
+  reason: string,
+) {
+  const description = input.description.trim();
+  const normalized = description.toLowerCase();
+
+  const rules: Array<{
+    category: typeof categories[number];
+    title: string;
+    pattern: RegExp;
+  }> = [
+    {
+      category: "unsafe_structure",
+      title: "Reported structural concern",
+      pattern: /\b(building|collapse|crack|unstable structure)\b/i,
+    },
+    {
+      category: "erosion_landslide",
+      title: "Reported erosion concern",
+      pattern: /\b(erosion|landslide|gully|soil movement)\b/i,
+    },
+    {
+      category: "drainage",
+      title: "Reported drainage concern",
+      pattern: /\b(drainage|drain|gutter|culvert)\b/i,
+    },
+    {
+      category: "flood",
+      title: "Reported flooding concern",
+      pattern: /\b(flood|flooding|standing water)\b/i,
+    },
+    {
+      category: "waste",
+      title: "Reported sanitation concern",
+      pattern: /\b(waste|refuse|garbage|rubbish|dump)\b/i,
+    },
+    {
+      category: "water",
+      title: "Reported water supply concern",
+      pattern: /\b(water supply|broken pipe|water shortage)\b/i,
+    },
+    {
+      category: "pothole",
+      title: "Reported road concern",
+      pattern: /\b(pothole|damaged road|bad road)\b/i,
+    },
+    {
+      category: "electricity",
+      title: "Reported electrical concern",
+      pattern: /\b(electricity|power outage|electric wire)\b/i,
+    },
+    {
+      category: "school",
+      title: "Reported school concern",
+      pattern: /\b(school|classroom)\b/i,
+    },
+  ];
+
+  const matched = rules.find(rule =>
+    rule.pattern.test(normalized)
+  );
+
+  const category = matched?.category || "other";
+
+  const missing = [
+    "Exact location or nearby landmark",
+    "When the issue began and whether it is worsening",
+    "People or infrastructure affected",
+    "Current conditions and immediate safety concerns",
+  ];
+
+  if (input.image) {
+    missing.push(
+      "Photograph requires independent human review"
+    );
+  }
+
+  const assessment = AssessmentSchema.parse({
+    title: matched?.title || "Reported community concern",
+
+    category,
+
+    summary:
+      "Unverified citizen report: " +
+      description.slice(0, 1400),
+
+    observations: [
+      {
+        description: description.slice(0, 500),
+        source: "citizen_description",
+      },
+    ],
+
+    recommended_priority: "unassessed",
+
+    priority_reason:
+      "External AI analysis was unavailable. " +
+      "Keyword screening cannot reliably establish severity. " +
+      "A human reviewer must determine priority.",
+
+    evidence_quality: "limited",
+
+    missing_information: missing,
+
+    recommended_action:
+      "Request assessment by authorised personnel. " +
+      "Do not approach hazardous infrastructure. " +
+      "If there is immediate danger, move to safety " +
+      "and contact the appropriate emergency services.",
+  });
+
+  console.info("Preliminary screening used:", reason);
+
+  return respond({
+    success: true,
+    model: "pulsecity/rule-based-v1",
+    assessment_method: "rule_based",
+    fallback_reason: reason,
+    image_analyzed: false,
+    schema_version: "1.0",
+    assessment: {
+      ...assessment,
+      requires_human_review: true,
+      verification: "unverified",
+    },
+  });
+}
+
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, {
@@ -426,16 +559,23 @@ Deno.serve(async (req) => {
       !input.data.image &&
       input.data.description === GEMINI_DEMO_DESCRIPTION
     ) {
-      return await analyzeWithGemini();
+      const geminiResponse = await analyzeWithGemini();
+
+      if (geminiResponse.ok) {
+        return geminiResponse;
+      }
+
+      return preliminaryAssessment(
+        input.data,
+        "gemini_unavailable"
+      );
     }
 
+    try {
     const apiKey = Deno.env.get("OPENROUTER_API_KEY");
 
     if (!apiKey) {
-      return respond({
-        error: "AI provider not configured",
-        manual_reporting_available: true,
-      }, 503);
+      return preliminaryAssessment(input.data, "provider_not_configured");
     }
 
     const model =
@@ -473,7 +613,7 @@ Deno.serve(async (req) => {
           "Authorization": `Bearer ${apiKey}`,
           "X-Title": "PulseCity AI",
         },
-        signal: AbortSignal.timeout(75000),
+        signal: AbortSignal.timeout(15000),
         body: JSON.stringify({
           model,
           messages: [
@@ -514,11 +654,10 @@ Deno.serve(async (req) => {
     if (!result.ok) {
       console.error("OpenRouter request failed:", result.status);
 
-      return respond({
-        error: "AI analysis temporarily unavailable",
-        provider_status: result.status,
-        manual_reporting_available: true,
-      }, 502);
+      return preliminaryAssessment(
+        input.data,
+        "provider_http_" + result.status
+      );
     }
 
     const data = await result.json();
@@ -538,10 +677,7 @@ Deno.serve(async (req) => {
     );
 
     if (!text) {
-      return respond({
-        error: "No valid AI assessment returned",
-        manual_reporting_available: true,
-      }, 502);
+      return preliminaryAssessment(input.data, "empty_response");
     }
 
     let assessment;
@@ -551,17 +687,11 @@ Deno.serve(async (req) => {
         JSON.parse(text.replace(/^```(?:json)?\\s*/i, "").replace(/\\s*```$/, "").trim())
       );
     } catch {
-      return respond({
-        error: "Invalid AI response",
-        manual_reporting_available: true,
-      }, 502);
+      return preliminaryAssessment(input.data, "invalid_response");
     }
 
     if (!assessment.success) {
-      return respond({
-        error: "AI response failed schema validation",
-        manual_reporting_available: true,
-      }, 502);
+      return preliminaryAssessment(input.data, "schema_validation_failed");
     }
 
     return respond({
@@ -577,6 +707,13 @@ Deno.serve(async (req) => {
         verification: "unverified",
       },
     });
+
+    } catch {
+      return preliminaryAssessment(
+        input.data,
+        "provider_connection_failed"
+      );
+    }
 
   } catch (error) {
     console.error(

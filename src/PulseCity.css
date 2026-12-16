@@ -441,3 +441,437 @@ body {
     padding-bottom: 12px;
   }
 }
+
+/* ==========================================
+   PulseCity unified interface refinement
+   ========================================== */
+
+:root {
+  color-scheme: light;
+  --pc-primary: #087f65;
+  --pc-primary-hover: #05634f;
+  --pc-heading: #102e37;
+  --pc-text: #172b36;
+  --pc-muted: #526373;
+  --pc-surface: #ffffff;
+  --pc-background: #f4f6f8;
+  --pc-border: #cbd5e1;
+  --pc-radius: 10px;
+  --text: var(--pc-text);
+  --text-h: var(--pc-heading);
+}
+
+.auth-container {
+  min-height: 100dvh;
+  height: auto;
+  box-sizing: border-box;
+  padding: 48px;
+  gap: clamp(40px, 8vw, 140px);
+  background:
+    linear-gradient(
+      100deg,
+      rgba(7, 31, 38, .94),
+      rgba(7, 31, 38, .55)
+    ),
+    url('/images/pulsecity-civic.svg')
+    center / cover no-repeat;
+}
+
+.auth-intro {
+  max-width: 560px;
+  color: #ffffff;
+}
+
+.auth-region {
+  font-size: 11px;
+  letter-spacing: .16em;
+  font-weight: 700;
+  color: #a4e8d3;
+  margin-bottom: 28px;
+}
+
+.auth-intro h2 {
+  color: #ffffff;
+  font-size: clamp(38px, 5vw, 68px);
+  line-height: 1.08;
+  letter-spacing: -.05em;
+  font-weight: 700;
+}
+
+.auth-intro p {
+  color: #dce9e7;
+  font-size: 17px;
+  max-width: 440px;
+  line-height: 1.7;
+  margin: 24px 0;
+}
+
+.auth-features {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.auth-features span {
+  padding: 8px 12px;
+  font-size: 11px;
+  border-radius: 6px;
+  border: 1px solid #ffffff40;
+  background: #ffffff10;
+}
+
+.auth-box {
+  flex: 0 1 420px;
+  max-width: 420px;
+  padding: 36px;
+  border-radius: 20px;
+  background: var(--pc-surface);
+  color: var(--pc-text);
+  border: 1px solid var(--pc-border);
+  box-shadow: 0 24px 70px #00000035;
+}
+
+.auth-brand {
+  font-size: 32px;
+  font-weight: 750;
+  color: var(--pc-heading);
+  letter-spacing: -.05em;
+  text-align: center;
+  line-height: 1.2;
+}
+
+.auth-box .auth-subtitle {
+  color: var(--pc-muted);
+  margin: 8px 0 32px;
+  font-size: 13px;
+}
+
+.auth-form-title {
+  font-size: 23px;
+  font-weight: 650;
+  color: var(--pc-heading);
+  margin-bottom: 22px;
+  letter-spacing: -.03em;
+}
+
+.auth-field,
+.report-locality {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 5px;
+  color: var(--pc-text);
+}
+
+.auth-box input {
+  height: 48px;
+  border-radius: var(--pc-radius);
+  border: 1px solid var(--pc-border);
+  background: var(--pc-surface);
+  color: var(--pc-text);
+}
+
+.auth-box input::placeholder {
+  color: var(--pc-muted);
+  opacity: .85;
+}
+
+.auth-box .forgot-link {
+  width: auto;
+  align-self: flex-end;
+  margin: 0 0 8px;
+  font-size: 12px;
+}
+
+.auth-box .link-btn {
+  width: auto;
+  color: var(--pc-primary);
+  background: transparent;
+  border: none;
+  min-height: 28px;
+}
+
+.auth-box .link-btn:hover {
+  background: transparent;
+  text-decoration: underline;
+}
+
+.auth-toggle {
+  margin-top: 24px;
+  color: var(--pc-muted);
+  text-align: center;
+  font-size: 13px;
+}
+
+.auth-footer {
+  border-top: 1px solid var(--pc-border);
+  padding-top: 20px;
+  margin-top: 24px;
+  font-size: 11px;
+  text-align: center;
+  color: var(--pc-muted);
+}
+
+.auth-box .auth-error {
+  color: #b91c1c;
+  background: #fef2f2;
+  padding: 12px;
+  border-radius: 8px;
+  margin: 14px 0;
+}
+
+.auth-box .auth-notice {
+  color: #065f46;
+  background: #ecfdf5;
+  padding: 12px;
+  border-radius: 8px;
+  margin: 14px 0;
+}
+
+.auth-box button[type="submit"],
+.sidebar button:not(.notification-btn) {
+  min-height: 42px;
+  padding: 10px 16px;
+  border: 1px solid var(--pc-primary);
+  border-radius: var(--pc-radius);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  background: var(--pc-primary);
+  color: #ffffff;
+}
+
+.auth-box button[type="submit"]:hover:not(:disabled),
+.sidebar button:not(.notification-btn):hover:not(:disabled) {
+  background: var(--pc-primary-hover);
+  border-color: var(--pc-primary-hover);
+  color: #ffffff;
+}
+
+.sidebar button.secondary,
+.sidebar button.logout-btn,
+.sidebar button.vote-btn,
+.sidebar button.category-btn,
+.sidebar button.tab:not(.active),
+.sidebar button[type="button"][class="ai-action"] {
+  background: var(--pc-surface);
+  color: var(--pc-text);
+  border: 1px solid var(--pc-border);
+}
+
+.sidebar button.secondary:hover:not(:disabled),
+.sidebar button.logout-btn:hover:not(:disabled),
+.sidebar button.vote-btn:hover:not(:disabled),
+.sidebar button.category-btn:hover:not(:disabled),
+.sidebar button.tab:not(.active):hover:not(:disabled) {
+  background: #e7f4ef;
+  color: #075e4e;
+  border-color: var(--pc-primary);
+}
+
+.sidebar button.ai-action {
+  background: var(--pc-surface);
+  border-color: var(--pc-primary);
+  color: var(--pc-primary);
+}
+
+.sidebar button.tab.active {
+  background: var(--pc-primary);
+  color: #ffffff;
+  border-color: var(--pc-primary);
+}
+
+.sidebar .issue-count {
+  background: #e6f1ed;
+  color: #234d45;
+}
+
+.region-indicator {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--pc-primary);
+}
+
+.city-switcher {
+  font-size: 13px;
+  background: var(--pc-surface);
+  color: var(--pc-text);
+}
+
+.report-locality {
+  margin-bottom: 14px;
+}
+
+/* Dark theme for the authentication experience.
+   The existing civic map and dashboard retain a
+   consistent light surface to avoid mixed contrast. */
+
+@media (prefers-color-scheme: dark) {
+  .auth-box {
+    color-scheme: dark;
+    --pc-heading: #f1f5f9;
+    --pc-text: #e2e8f0;
+    --pc-muted: #b8c5d0;
+    --pc-surface: #14272e;
+    --pc-border: #40545c;
+    background: var(--pc-surface);
+  }
+
+  .auth-box input {
+    background: #0d1f26;
+  }
+
+  .auth-box .link-btn {
+    color: #82ddc1;
+  }
+
+  .auth-box .auth-error {
+    color: #fecaca;
+    background: #462323;
+  }
+
+  .auth-box .auth-notice {
+    color: #a7f3d0;
+    background: #123e32;
+  }
+}
+
+@media (max-width: 900px) {
+  .auth-container {
+    flex-direction: column;
+    padding: 32px 20px;
+    gap: 30px;
+  }
+
+  .auth-intro {
+    text-align: center;
+  }
+
+  .auth-intro h2 {
+    font-size: 36px;
+  }
+
+  .auth-intro p {
+    font-size: 14px;
+    margin: 12px auto;
+  }
+
+  .auth-features {
+    justify-content: center;
+  }
+
+  .auth-box {
+    flex: none;
+    width: 100%;
+    max-width: 420px;
+    padding: 28px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button {
+    transition: none;
+  }
+}
+
+.auth-container {
+  background:
+    linear-gradient(
+      90deg,
+      rgba(7,31,38,.35),
+      rgba(7,31,38,.15)
+    ),
+    url('/images/pulsecity-community.jpg')
+    center / cover no-repeat;
+}
+
+.auth-intro h2,
+.auth-intro p {
+  text-shadow: 0 2px 16px #00000070;
+}
+
+
+/* Final photographic hero refinement */
+
+.auth-container {
+  background:
+    linear-gradient(
+      180deg,
+      rgba(7,31,38,.48) 0%,
+      rgba(7,31,38,.12) 50%,
+      rgba(7,31,38,.04) 100%
+    ),
+    url('/images/pulsecity-community.jpg')
+    center / cover no-repeat;
+  padding: 24px 40px;
+}
+
+.auth-intro h2 {
+  font-size: clamp(32px, 4vw, 54px);
+  line-height: 1.12;
+  letter-spacing: -.04em;
+}
+
+.auth-intro h2,
+.auth-intro p {
+  text-shadow: 0 2px 8px rgba(0,0,0,.65);
+}
+
+.auth-box {
+  padding: 28px 36px;
+}
+
+.auth-box .auth-subtitle {
+  margin-bottom: 24px;
+}
+
+.auth-footer {
+  margin-top: 16px;
+  padding-top: 16px;
+}
+
+@media (min-width: 901px) {
+  .auth-intro {
+    transform: translateY(-85px);
+  }
+}
+
+@media (max-width: 900px) {
+  .auth-container {
+    padding: 24px 20px;
+  }
+
+  .auth-intro {
+    transform: none;
+  }
+}
+
+
+@media (min-width: 901px) {
+  .auth-intro {
+    align-self: flex-start;
+    transform: none;
+    margin-top: 12px;
+  }
+
+  .auth-region {
+    margin-bottom: 12px;
+  }
+
+  .auth-intro h2 {
+    font-size: clamp(32px, 3.5vw, 46px);
+    line-height: 1.12;
+  }
+
+  .auth-intro p {
+    margin: 12px 0;
+    font-size: 14px;
+  }
+
+  .auth-features {
+    display: none;
+  }
+}
