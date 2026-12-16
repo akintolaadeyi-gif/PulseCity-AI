@@ -1,96 +1,174 @@
-# PulseCity 🏙️
+# PulseCity AI
 
-> Democratizing civic infrastructure reporting. Citizens report, communities amplify, authorities act.
+### From community reports to coordinated civic response.
 
-PulseCity transforms how communities report and resolve infrastructure issues. Instead of complaints disappearing into bureaucracy, citizens can post geotagged photos of problems (potholes, broken lights, flooding, etc.), other residents upvote duplicates to amplify the signal, and staff dispatch teams to fix them with full visibility.
+PulseCity AI is a civic intelligence and incident response
+platform designed for Cross River State, Nigeria.
 
-**Status**: Open → Verified → Assigned → In Progress → Completed — full transparency every step of the way.
+It helps communities report infrastructure hazards, identify
+related incidents and coordinate accountable human-led responses.
 
-## Quick Start
+**Calabar Build with AI Hackathon 2026**
 
-See [SETUP.md](./SETUP.md) for complete setup instructions.
+## Live application
 
-```bash
-npm install
-npm run dev
-```
+https://pulse-city-ai.vercel.app/
 
-Then open http://localhost:5173 and sign up.
+## The problem
 
-## Core Features
+Infrastructure concerns such as blocked drainage, flooding,
+erosion and unsafe structures are often reported in isolation.
 
-### For Citizens
-- 📸 Report issues with geotagged photos
-- 🗺️ View all reports on an interactive map
-- 👍 Upvote duplicate issues to strengthen signal
-- 📊 Track status of your reports in real-time
-- 💬 Comment and discuss with community
+Without structured evidence, geographic context and accountable
+response workflows, recurring concerns can remain unresolved.
 
-### For Staff/Admins
-- 📋 Dashboard with analytics (issues by category)
-- 🎯 Filter and prioritize issues
-- 🚗 Assign issues to team members
-- 📈 Track team productivity
-- 🔔 Get notified when assigned new work
+PulseCity connects citizen observations with actionable
+information for human decision-makers.
 
-## Technology Stack
+## Core capabilities
 
-- **React 19** — UI framework
-- **Vite** — Lightning-fast dev server
-- **Google Maps API** — Geotagging & visualization
-- **Supabase** — PostgreSQL + Auth + Storage
-- **Recharts** — Analytics visualizations
+### Citizen reporting
 
-## Architecture
+- Interactive map-based reporting
+- Cross River State locality selection
+- Secure photographic evidence
+- AI-assisted report assessment
+- Community voting and discussion
+- Report status tracking
+- Account registration and password recovery
 
-```
-Frontend (React + Vite)
-    ↓
-Supabase Auth
-    ↓
-PostgreSQL (issues, votes, comments, notifications)
-    ↓
-Supabase Storage (photos)
-```
+### Civic intelligence
 
-### Database Schema
+- Structured AI report assessment
+- Evidence quality and missing information
+- Explainable geographic incident correlation
+- Consolidation of related reports into cases
+- Human-confirmed operational risk prioritisation
+- Rule-based screening during AI provider outages
 
-**Key Tables**:
-- `profiles` — user roles (citizen/staff/admin)
-- `issues` — reports with location, photo, status
-- `votes` — upvote/downvote tracking (one per user per issue)
-- `comments` — discussion threads
-- `status_history` — timeline of changes
-- `notifications` — real-time alerts
+### Response coordination
 
-See [SETUP.md](./SETUP.md#database-schema) for full schema details.
+- Staff and administrator dashboards
+- Response officer directory
+- Case assignment and acknowledgement
+- Investigation and resolution tracking
+- Independent resolution verification
+- Timestamped accountability trail
 
-## Deployment
+## How it works
 
-### Vercel (Recommended)
-```bash
-npm run build
-# Deploy dist/ folder to Vercel
-```
+Citizen report
+  -> Structured assessment
+  -> Related incident detection
+  -> Human risk prioritisation
+  -> Response assignment
+  -> Investigation
+  -> Independent resolution verification
 
-### Self-hosted
-```bash
-npm run build
-# Serve dist/ folder with any web server
-```
+AI assists decision-making. Authorised humans retain
+responsibility for operational decisions.
 
-## Environment Variables
+## Technology stack
 
-```env
-VITE_GOOGLE_MAPS_API_KEY=your_key_here
-VITE_SUPABASE_URL=your_url_here
-VITE_SUPABASE_ANON_KEY=your_key_here
-```
+| Layer | Technology |
+|---|---|
+| Frontend | React, Vite |
+| Mapping | MapLibre GL, OpenStreetMap |
+| Database | Supabase PostgreSQL |
+| Authentication | Supabase Auth |
+| Photo storage | Supabase private Storage |
+| Backend | Supabase Edge Functions |
+| AI | Gemini, OpenRouter |
+| Hosting | Vercel |
 
-## Contributing
+## Security and responsible AI
 
-This project is actively developed. Ideas, bug reports, and PRs welcome!
+- Authentication and role-based access controls
+- Database Row Level Security
+- Private photographic evidence
+- Short-lived signed image URLs
+- Server-side AI input validation and quotas
+- Explicit uncertainty and human verification
+- Transparent rule-based fallback
 
-## License
+The system does not predict structural collapse or certify
+infrastructure safety.
 
-Open source under MIT.
+## Hackathon sprint
+
+December 14–16, 2026
+
+PulseCity existed as a basic civic reporting MVP before
+the hackathon. The sprint introduced civic intelligence,
+incident correlation, risk triage, response coordination,
+security improvements and resilient assessment workflows.
+
+See:
+
+- [Hackathon contributions](docs/HACKATHON.md)
+- [Release documentation](docs/RELEASE.md)
+- [Commit history transparency](docs/COMMIT_MAP.txt)
+
+## Engineering validation
+
+- 11 incident correlation unit tests passed
+- ESLint passed
+- Production build passed
+- Production dependency audit reported zero vulnerabilities
+- AI assessment persistence demonstrated
+- Three related reports consolidated into one case
+- Synthetic response lifecycle demonstrated
+- Secure photo upload and retrieval demonstrated
+- Unrelated citizen report and photo access denied
+- Automated provider failure fallback demonstrated
+
+## Local development
+
+git clone https://github.com/akintolaadeyi-gif/PulseCity-AI.git
+
+cd PulseCity-AI
+
+npm ci
+
+Create a local environment file using .env.example.
+
+Required frontend configuration:
+
+    VITE_SUPABASE_URL=your_project_url
+    VITE_SUPABASE_ANON_KEY=your_publishable_key
+
+Configure Supabase database migrations, authentication,
+storage policies and Edge Functions.
+
+AI provider credentials belong in server-side secrets,
+never in frontend environment variables or Git history.
+
+    npm run dev
+    npm run lint
+    npm run build
+
+## Current limitations
+
+PulseCity is a functional hackathon prototype.
+
+Gemini free-tier usage is restricted to a controlled
+synthetic demonstration. General AI and visual assessment
+depend on external provider availability.
+
+The rule-based fallback does not analyse images or
+determine hazard severity.
+
+Demonstration incidents and response teams are synthetic.
+No actual government partnership or infrastructure
+repair is claimed.
+
+Additional security, accessibility and performance
+validation is required before public production rollout.
+
+## Team
+
+Team PulseCity
+
+Akinola Adeyi
+
+Built for safer, more responsive communities.
