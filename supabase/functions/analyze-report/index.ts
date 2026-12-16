@@ -129,6 +129,215 @@ function respond(body: unknown, status = 200) {
   });
 }
 
+
+const GEMINI_DEMO_DESCRIPTION =
+  "SYNTHETIC TEST: Residents report standing water near a blocked drainage channel in Calabar following rainfall. The extent of flooding is unknown, and no injuries have been confirmed.";
+
+const GeminiResponseSchema = {
+  type: "OBJECT",
+  properties: {
+    title: { type: "STRING" },
+    category: {
+      type: "STRING",
+      enum: [...categories],
+    },
+    summary: { type: "STRING" },
+    observations: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          description: { type: "STRING" },
+          source: {
+            type: "STRING",
+            enum: [
+              "citizen_description",
+              "image_observation",
+              "inference",
+            ],
+          },
+        },
+        required: ["description", "source"],
+      },
+    },
+    recommended_priority: {
+      type: "STRING",
+      enum: [
+        "urgent",
+        "high",
+        "medium",
+        "routine",
+        "unassessed",
+      ],
+    },
+    priority_reason: { type: "STRING" },
+    evidence_quality: {
+      type: "STRING",
+      enum: ["limited", "moderate", "substantial"],
+    },
+    missing_information: {
+      type: "ARRAY",
+      items: { type: "STRING" },
+    },
+    recommended_action: { type: "STRING" },
+  },
+  required: [
+    "title",
+    "category",
+    "summary",
+    "observations",
+    "recommended_priority",
+    "priority_reason",
+    "evidence_quality",
+    "missing_information",
+    "recommended_action",
+  ],
+};
+
+async function analyzeWithGemini() {
+  const key = Deno.env.get("GEMINI_API_KEY");
+  const model =
+    Deno.env.get("GEMINI_MODEL") ||
+    "gemini-3.1-flash-lite";
+
+  if (!key) {
+    return respond({
+      error: "Demo AI provider not configured",
+      manual_reporting_available: true,
+    }, 503);
+  }
+
+  const startedAt = performance.now();
+
+  console.info("Gemini synthetic demo started:", model);
+
+  try {
+    const result = await fetch(
+      "https://generativelanguage.googleapis.com/v1beta/models/" +
+        encodeURIComponent(model) +
+        ":generateContent",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": key,
+        },
+        signal: AbortSignal.timeout(25000),
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{
+              text: SYSTEM_PROMPT +
+                " This is a synthetic demonstration. " +
+                "Use drainage as the category. " +
+                "All descriptions are unverified claims. " +
+                "No image was supplied. Never use image_observation. " +
+                "Keep responses concise and within schema limits.",
+            }],
+          },
+          contents: [{
+            role: "user",
+            parts: [{
+              text: GEMINI_DEMO_DESCRIPTION,
+            }],
+          }],
+          generationConfig: {
+            temperature: 0.1,
+            maxOutputTokens: 4096,
+            responseMimeType: "application/json",
+            responseSchema: GeminiResponseSchema,
+          },
+        }),
+      }
+    );
+
+    console.info(
+      "Gemini HTTP status:",
+      result.status
+    );
+
+    if (!result.ok) {
+      return respond({
+        error: "Demo AI temporarily unavailable",
+        provider_status: result.status,
+        manual_reporting_available: true,
+      }, 502);
+    }
+
+    const data = await result.json();
+
+    const candidate = data.candidates?.[0];
+
+    if (candidate?.finishReason !== "STOP") {
+      return respond({
+        error: "Incomplete Gemini assessment",
+        manual_reporting_available: true,
+      }, 502);
+    }
+
+    const text = (candidate.content?.parts || [])
+      .filter((part: { thought?: boolean }) => !part.thought)
+      .map((part: { text?: string }) => part.text || "")
+      .join("")
+      .trim();
+
+    const assessment = AssessmentSchema.safeParse(
+      JSON.parse(text)
+    );
+
+    if (!assessment.success) {
+      console.error("Gemini schema validation failed");
+
+      return respond({
+        error: "AI response failed schema validation",
+        manual_reporting_available: true,
+      }, 502);
+    }
+
+    if (
+      assessment.data.category !== "drainage" ||
+      assessment.data.observations.some(
+        item => item.source === "image_observation"
+      )
+    ) {
+      return respond({
+        error: "Demo assessment evidence validation failed",
+        manual_reporting_available: true,
+      }, 502);
+    }
+
+    console.info(
+      "Gemini assessment validated:",
+      Math.round(performance.now() - startedAt),
+      "ms"
+    );
+
+    return respond({
+      success: true,
+      model: "google/" + model,
+      schema_version: "1.0",
+      processing_time_ms: Math.round(
+        performance.now() - startedAt
+      ),
+      assessment: {
+        ...assessment.data,
+        requires_human_review: true,
+        verification: "unverified",
+      },
+    });
+
+  } catch (error) {
+    console.error(
+      "Gemini analysis error:",
+      error instanceof Error ? error.name : "unknown"
+    );
+
+    return respond({
+      error: "Unable to complete demo AI analysis",
+      manual_reporting_available: true,
+    }, 502);
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, {
@@ -192,15 +401,6 @@ Deno.serve(async (req) => {
       return respond({ error: "Invalid report input" }, 400);
     }
 
-    const apiKey = Deno.env.get("OPENROUTER_API_KEY");
-
-    if (!apiKey) {
-      return respond({
-        error: "AI provider not configured",
-        manual_reporting_available: true,
-      }, 503);
-    }
-
     const { data: allowed, error: quotaError } =
       await supabase.rpc("consume_ai_quota");
 
@@ -216,6 +416,26 @@ Deno.serve(async (req) => {
         error: "Daily AI analysis limit reached",
         manual_reporting_available: true,
       }, 429);
+    }
+
+    const geminiDemoEnabled =
+      Deno.env.get("GEMINI_DEMO_ENABLED") === "true";
+
+    if (
+      geminiDemoEnabled &&
+      !input.data.image &&
+      input.data.description === GEMINI_DEMO_DESCRIPTION
+    ) {
+      return await analyzeWithGemini();
+    }
+
+    const apiKey = Deno.env.get("OPENROUTER_API_KEY");
+
+    if (!apiKey) {
+      return respond({
+        error: "AI provider not configured",
+        manual_reporting_available: true,
+      }, 503);
     }
 
     const model =
